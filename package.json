@@ -23,7 +23,8 @@
     "contract:compile": "hardhat compile",
     "contract:test": "hardhat test",
     "test": "node --import tsx --test test/*.test.ts",
-    "screenshots": "tsx scripts/screenshots.ts"
+    "screenshots": "tsx scripts/screenshots.ts",
+    "postinstall": "node scripts/ensure-edr.cjs"
   },
   "dependencies": {
     "@celo/attribution-tags": "^0.7.0",

@@ -134,8 +134,10 @@ npm run contract:test # 10 Hardhat tests for ReceiptRegistry
 npm run typecheck && npm run build
 ```
 
-If `npm run contract:test` fails with `Cannot find module '@nomicfoundation/edr-…'`, the optional
-platform binary was skipped during install: `npm install --include=optional`.
+Hardhat's native addon ships as an optional platform package, which npm sometimes skips on a clean
+install (npm/cli#4828). `postinstall` runs `scripts/ensure-edr.cjs` to fetch the one this machine
+needs; if `npm run contract:test` still reports a missing native binding, run
+`npm install --include=optional`.
 
 ### Read-only checks against live Celo
 
