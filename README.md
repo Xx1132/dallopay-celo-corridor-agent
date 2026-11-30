@@ -55,7 +55,7 @@ proven is marked and the reason is given.
 | Celo mainnet RPC reachable, USD₮ token, ERC-8004 registries have code | **Verified** live | `NETWORK=celo-mainnet npm run check` → 11/11, `docs/chain-check-celo-mainnet.json` (chainId 42220) |
 | Celo Sepolia RPC + USD₮ `0xd077A400…4fDb` are real ("USD₮", 6 decimals) | **Verified** live | `NETWORK=celo-sepolia npm run check` → `docs/chain-check-celo-sepolia.json` |
 | Textile FX has a live USD₮→IDRX corridor on Celo mainnet; 0.05 USD₮ previews at 0.092196 IDRX | **Verified** live | `docs/chain-check-celo-mainnet.json`, `docs/textile-preview.json`, `npm run fx:preview` |
-| Textile FX client (preview / firm request with `takerProof` / submit with `X-Rfq-Claim` / status) | **Verified** against a local stub that replays the documented API | `test/textile.test.ts` (9 tests) |
+| Textile FX client (preview / firm request with `takerProof` / submit with `X-Rfq-Claim` / status) | **Verified** against a local stub that replays the documented API | `test/textile.test.ts` (8 tests) |
 | A2A agent card and ERC-8004 registration document | **Verified** (served and shape-tested) | `GET /.well-known/agent-card.json`, `GET /agent/registration.json`, `test/server.test.ts` |
 | Real Celo mainnet transaction (payment, swap, payout, anchor) | **Not verified — not run** | This build never spends funds. Needs a funded wallet, an external recipient and the user's approval (see "Run a real conversion"). |
 | Firm Textile FX quote / actual FX conversion | **Not verified — not requested** | A firm quote locks maker inventory for a funded `taker`; no funded wallet was used. Corridor minimum is **1 USD₮** (`minSellAmount 1000000`), above the 0.05 USD₮ demo size. |
