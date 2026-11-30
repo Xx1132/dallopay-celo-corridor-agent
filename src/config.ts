@@ -97,6 +97,16 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   if (!Number.isInteger(cfg.feeBps) || cfg.feeBps < 0 || cfg.feeBps > 1000) {
     throw new Error("FEE_BPS must be an integer between 0 and 1000");
   }
+  // A live run must never fall back to the demo identities: paying a real payment to a Hardhat test
+  // address, or quoting a deposit address that is not ours, loses the money.
+  if (cfg.chainMode === "rpc") {
+    if (!process.env.AGENT_ADDRESS?.trim()) {
+      throw new Error("CHAIN_MODE=rpc needs AGENT_ADDRESS — the wallet buys pay and the payout comes from");
+    }
+    if (!process.env.RECIPIENT_ADDRESS?.trim()) {
+      throw new Error("CHAIN_MODE=rpc needs RECIPIENT_ADDRESS — the freelancer's own wallet, not the demo address");
+    }
+  }
   return { ...cfg, ...overrides };
 }
 

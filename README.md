@@ -234,7 +234,10 @@ curl -s -X POST localhost:8787/api/receipts/verify \
 
 The pieces exist; what is missing is money and a person on the other side. In order:
 
-1. **Wallet.** Put a Celo address in `AGENT_ADDRESS` and fund it:
+1. **Wallet.** Put a Celo address in `AGENT_ADDRESS` and fund it. `CHAIN_MODE=rpc` refuses to start
+   without `AGENT_ADDRESS` and `RECIPIENT_ADDRESS`, and refuses an `AGENT_ADDRESS` that does not
+   match `AGENT_PRIVATE_KEY` — a quote must never name a deposit address we cannot spend from, and a
+   payout must never go to a demo address:
    - CELO for gas — https://app.faucetdrops.io/faucet/celo-agentic-hackathons-celo-3585 (code `PM2M4C`,
      0.25 CELO) or https://faucet.celo.org/celo-sepolia
    - USD₮ — https://app.faucetdrops.io/faucet/celo-agentic-hackathons-usdt-c654 (code `QXO4ND`, 0.10 USD₮)

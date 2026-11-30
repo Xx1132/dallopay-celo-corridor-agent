@@ -565,6 +565,13 @@ export function createChain(cfg: AppConfig, opts: { usdt: Address; local: TokenR
   if (!cfg.registryAddress) {
     throw new Error("CHAIN_MODE=rpc needs REGISTRY_ADDRESS — deploy with `npm run deploy:registry` first");
   }
+  // The deposit address printed on every quote must be the address this client signs for.
+  const signer = privateKeyToAccount(cfg.agentPrivateKey).address;
+  if (signer.toLowerCase() !== cfg.agentAddress.toLowerCase()) {
+    throw new Error(
+      `AGENT_ADDRESS (${cfg.agentAddress}) does not match AGENT_PRIVATE_KEY (${signer}); quotes would name the wrong deposit address`
+    );
+  }
   return {
     chain: new RpcChain({
       network: cfg.network,
