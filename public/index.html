@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DalloPay Corridor Agent · Celo</title>
+    <link rel="icon" href="/logo.svg" />
+    <link rel="stylesheet" href="/fonts.css" />
+    <style>
+      :root {
+        --ink: #0f1b17;
+        --muted: #5d6b66;
+        --line: #dfe7e3;
+        --bg: #f6f8f7;
+        --card: #ffffff;
+        --green: #0e7a45;
+        --green-soft: #e6f4ec;
+        --celo: #35d07f;
+        --amber: #a05a00;
+        --amber-soft: #fdf1de;
+        --red: #a32121;
+        --red-soft: #fdeaea;
+        --mono: "DalloPay Mono", "SF Mono", Menlo, Consolas, ui-monospace, monospace;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "DalloPay Sans", "Helvetica Neue", "Segoe UI", Arial, -apple-system, BlinkMacSystemFont, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        line-height: 1.5;
+      }
+      .wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px 64px; }
+      header {
+        display: flex; align-items: center; gap: 14px;
+        padding: 22px 0 18px; border-bottom: 1px solid var(--line);
+      }
+      .mark {
+        width: 34px; height: 34px; border-radius: 9px; background: var(--ink); color: #fff;
+        display: grid; place-items: center; font-weight: 700; font-size: 15px; letter-spacing: -0.5px;
+      }
+      .brand { font-weight: 650; font-size: 16px; letter-spacing: -0.2px; }
+      .brand span { color: var(--muted); font-weight: 500; }
+      .spacer { flex: 1; }
+      .pill {
+        display: inline-flex; align-items: center; gap: 7px;
+        padding: 5px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+        border: 1px solid var(--line); background: #fff; color: var(--muted); white-space: nowrap;
+      }
+      .pill.demo { background: var(--green-soft); border-color: #bfe3cd; color: var(--green); }
+      .pill.demo .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--celo); box-shadow: 0 0 0 3px rgba(53, 208, 127, 0.18); }
+      .pill.tag { font-family: var(--mono); font-size: 11.5px; color: #2c3a35; }
+      .hero { padding: 34px 0 8px; display: flex; align-items: flex-end; gap: 32px; flex-wrap: wrap; }
+      h1 { font-size: 30px; line-height: 1.18; letter-spacing: -0.8px; margin: 0 0 8px; font-weight: 680; }
+      .sub { color: var(--muted); max-width: 620px; margin: 0; font-size: 14.5px; }
+      .hero-note { margin-left: auto; font-size: 12.5px; color: var(--muted); max-width: 260px; text-align: right; }
+      .grid { display: grid; grid-template-columns: 1.02fr 1fr; gap: 22px; margin-top: 26px; align-items: start; }
+      .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; box-shadow: 0 1px 2px rgba(15, 27, 23, 0.03); }
+      .card + .card { margin-top: 18px; }
+      .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 14px; font-weight: 650; }
+      label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 5px; font-weight: 550; }
+      input, select {
+        width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px;
+        background: #fff; color: var(--ink); font-family: inherit;
+      }
+      input:focus, select:focus { outline: 2px solid var(--celo); outline-offset: 1px; border-color: transparent; }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+      .row.three { grid-template-columns: 1fr 1fr 1fr; }
+      button {
+        font-family: inherit; font-size: 13.5px; font-weight: 600; border-radius: 9px; padding: 10px 16px;
+        border: 1px solid var(--ink); background: var(--ink); color: #fff; cursor: pointer;
+      }
+      button:hover { opacity: 0.92; }
+      button.secondary { background: #fff; color: var(--ink); border-color: var(--line); }
+      button.green { background: var(--green); border-color: var(--green); }
+      button[disabled] { opacity: 0.45; cursor: default; }
+      .amount { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 2px 0 12px; }
+      .amount .big { font-size: 30px; font-weight: 680; letter-spacing: -0.8px; }
+      .amount .arrow { color: var(--muted); font-size: 20px; }
+      .amount .to { font-size: 30px; font-weight: 680; letter-spacing: -0.8px; color: var(--green); }
+      .kv { display: grid; grid-template-columns: 132px 1fr; gap: 7px 14px; font-size: 13px; padding-top: 4px; }
+      .kv dt { color: var(--muted); }
+      .kv dd { margin: 0; word-break: break-all; }
+      .kv dd code { font-size: 11px; }
+      code, .mono { font-family: var(--mono); font-size: 12px; }
+      .chip { display: inline-block; padding: 2px 7px; border-radius: 6px; background: var(--green-soft); color: var(--green); font-size: 11.5px; font-weight: 600; }
+      .chip.gray { background: #eef2f0; color: var(--muted); }
+      .chip.red { background: var(--red-soft); color: var(--red); }
+      .chip.amber { background: var(--amber-soft); color: var(--amber); }
+      .linkrow { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+      .banner { border-radius: 12px; padding: 12px 14px; font-size: 13px; margin-top: 14px; }
+      .banner.note { background: var(--amber-soft); color: #5c3a06; border: 1px solid #f0dcb8; }
+      .banner.good { background: var(--green-soft); color: var(--green); border: 1px solid #bfe3cd; }
+      .banner.bad { background: var(--red-soft); color: var(--red); border: 1px solid #f3c9c9; }
+      .timeline { list-style: none; padding: 0; margin: 0; }
+      .timeline li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; padding: 0 0 16px; position: relative; }
+      .timeline li:last-child { padding-bottom: 0; }
+      .timeline li::before {
+        content: ""; position: absolute; left: 10px; top: 20px; bottom: 0; width: 1px; background: var(--line);
+      }
+      .timeline li:last-child::before { display: none; }
+      .bullet { width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; background: var(--green); }
+      .bullet.failed { background: var(--red); }
+      .bullet.pending { background: #c9d3ce; }
+      .bullet.skipped { background: #d8dedb; }
+      .step-title { font-size: 13.5px; font-weight: 600; }
+      .step-detail { font-size: 12.5px; color: var(--muted); word-break: break-word; }
+      .step-detail a { color: var(--green); }
+      .receipt { background: #0f1b17; color: #d8e6df; border-radius: 12px; padding: 14px 16px; font-family: var(--mono); font-size: 11.5px; line-height: 1.55; white-space: pre-wrap; max-height: 260px; overflow: auto; }
+      .receipt .ok { color: #6ee7a8; }
+      .empty { color: var(--muted); font-size: 13.5px; padding: 8px 0; }
+      .footer { margin-top: 26px; display: flex; gap: 18px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+      .footer a { color: var(--muted); }
+      .hashline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .copy { border: 1px solid var(--line); background: #fff; color: var(--muted); font-size: 11.5px; padding: 3px 8px; border-radius: 6px; cursor: pointer; }
+      .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 9px 16px; border-radius: 9px; font-size: 13px; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+      .toast.show { opacity: 1; }
+      @media (max-width: 940px) { .grid { grid-template-columns: 1fr; } .hero-note { text-align: left; margin-left: 0; } }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="mark">D</div>
+        <div class="brand">DalloPay <span>/ Corridor Agent</span></div>
+        <div class="spacer"></div>
+        <span class="pill demo" id="mode-pill"><span class="dot"></span><span id="mode-text">Celo Testnet · Demo</span></span>
+        <span class="pill" id="net-pill">Celo Sepolia · 11142220</span>
+        <span class="pill tag" id="tag-pill">celo_544ef6831a4a</span>
+      </header>
+
+      <section class="hero">
+        <div>
+          <h1>Dollars in. Rupiah out.<br />One receipt everyone can check.</h1>
+          <p class="sub">
+            A seller quotes a payout for a freelancer who is paid in USD₮ and lives in local currency. A buyer agent pays the
+            quote on Celo; this agent checks every term on-chain, converts, pays the freelancer's own wallet, and anchors a
+            receipt that lists each transaction. Every transaction carries the hackathon attribution tag.
+          </p>
+        </div>
+        <div class="hero-note" id="hero-note">
+          Running on a simulated ledger. Hashes, balances and receipts are deterministic and nothing is broadcast.
+        </div>
+      </section>
+
+      <div class="grid">
+        <div>
+          <div class="card">
+            <h2>New payout quote</h2>
+            <form id="quote-form">
+              <div class="row three">
+                <div>
+                  <label for="amount">Amount (USD₮)</label>
+                  <input id="amount" value="0.05" inputmode="decimal" />
+                </div>
+                <div>
+                  <label for="freelancer">Freelancer</label>
+                  <input id="freelancer" value="Putri" />
+                </div>
+                <div>
+                  <label for="country">Country</label>
+                  <input id="country" value="Indonesia" />
+                </div>
+              </div>
+              <div class="row">
+                <div>
+                  <label for="local">Pays out in</label>
+                  <select id="local">
+                    <option value="IDRX" selected>IDRX · Indonesian rupiah stablecoin</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="payer">Bound payer (optional)</label>
+                  <input id="payer" placeholder="0x… buyer agent wallet" />
+                </div>
+              </div>
+              <button class="green" type="submit" id="create-btn">Create quote</button>
+            </form>
+          </div>
+
+          <div class="card" id="quote-card">
+            <h2>Latest quote</h2>
+            <div class="empty">Create a quote to see the seller terms.</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" id="settlement-card">
+            <h2>Settlement</h2>
+            <div class="empty">No settlement yet. Pay the quote as the demo buyer agent to run the corridor.</div>
+          </div>
+          <div class="card" id="receipt-card">
+            <h2>Receipt &amp; anchor</h2>
+            <div class="empty">The receipt is built after the payout and anchored in ReceiptRegistry.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer">
+        <a href="/agent">Agent API</a>
+        <a href="/.well-known/agent-card.json">A2A agent card</a>
+        <a href="/agent/registration.json">ERC-8004 registration</a>
+        <span id="fx-note"></span>
+      </div>
+    </div>
+    <div class="toast" id="toast"></div>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const state = { data: null };
+
+      function short(h, n = 10) {
+        if (!h) return "—";
+        return h.length > 2 * n + 2 ? `${h.slice(0, n + 2)}…${h.slice(-n)}` : h;
+      }
+      function toast(msg) {
+        const t = $("toast");
+        t.textContent = msg;
+        t.classList.add("show");
+        setTimeout(() => t.classList.remove("show"), 1600);
+      }
+      async function api(path, opts) {
+        const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const err = new Error(body?.error?.message || `HTTP ${res.status}`);
+          err.body = body;
+          err.status = res.status;
+          throw err;
+        }
+        return body;
+      }
+      function stepIcon(status) {
+        if (status === "done") return "✓";
+        if (status === "failed") return "!";
+        return "·";
+      }
+
+      function renderQuote(q) {
+        const card = $("quote-card");
+        if (!q) {
+          card.innerHTML = '<h2>Latest quote</h2><div class="empty">Create a quote to see the seller terms.</div>';
+          return;
+        }
+        const statusChip = q.status === "settled"
+          ? '<span class="chip">settled</span>'
+          : q.expired
+            ? '<span class="chip amber">expired</span>'
+            : '<span class="chip">open</span>';
+        card.innerHTML = `
+          <h2>Latest quote ${statusChip}</h2>
+          <div class="amount">
+            <span class="big">${q.payment.amount_display} ${q.payment.token.symbol}</span>
+            <span class="arrow">→</span>
+            <span class="to">${q.payout.amount_display} ${q.payout.token.symbol}</span>
+          </div>
+          <dl class="kv">
+            <dt>Freelancer</dt><dd>${q.payout.freelancer_name} · ${q.payout.freelancer_country}</dd>
+            <dt>Paid to</dt><dd class="mono">${q.payout.to}</dd>
+            <dt>Rate</dt><dd>${q.fx.effective_rate} <span class="chip gray">${q.fx.source}</span></dd>
+            <dt>DalloPay fee</dt><dd>${(q.fx.fee_bps / 100).toFixed(2)}% (${q.fx.fee_amount_raw} raw)</dd>
+            <dt>Deposit</dt><dd class="mono">${q.payment.deposit_address}</dd>
+            <dt>Expires</dt><dd>${new Date(q.expires_at).toLocaleString()}</dd>
+            <dt>Quote id</dt><dd class="hashline"><code>${q.quote_id}</code><button class="copy" data-copy="${q.quote_id}">copy</button></dd>
+            <dt>Terms hash</dt><dd class="hashline"><code>${q.terms_hash}</code><button class="copy" data-copy="${q.terms_hash}">copy</button></dd>
+          </dl>
+          <div class="linkrow">
+            <button class="green" id="demo-pay" ${q.status === "settled" ? "disabled" : ""}>Pay as demo buyer agent</button>
+            <button class="secondary" onclick="window.open('/pay/${q.id}', '_blank')">Open payment link</button>
+            <button class="secondary" data-copy="${q.payment_url}">Copy link</button>
+          </div>
+          <div class="banner note">The payment must be exactly <b>${q.payment.amount_display} ${q.payment.token.symbol}</b> to the deposit address above, carrying the tag <code>${q.attribution_tag}</code>. Anything else is rejected, not adjusted.</div>
+        `;
+        const btn = $("demo-pay");
+        if (btn) btn.addEventListener("click", demoPay);
+      }
+
+      function renderSettlement(s) {
+        const card = $("settlement-card");
+        if (!s) {
+          card.innerHTML = '<h2>Settlement</h2><div class="empty">No settlement yet. Pay the quote as the demo buyer agent to run the corridor.</div>';
+          return;
+        }
+        const items = s.steps
+          .map(
+            (st) => `
+            <li>
+              <span class="bullet ${st.status}">${stepIcon(st.status)}</span>
+              <div>
+                <div class="step-title">${st.label} ${st.status === "failed" ? '<span class="chip red">failed</span>' : ""}</div>
+                <div class="step-detail">${st.detail}</div>
+                ${st.tx_hash ? `<div class="step-detail mono">${short(st.tx_hash, 12)}</div>` : ""}
+              </div>
+            </li>`
+          )
+          .join("");
+        const banner =
+          s.status === "settled"
+            ? '<div class="banner good">Settled · the freelancer was paid and the receipt is anchored.</div>'
+            : s.status === "rejected"
+              ? `<div class="banner bad">Rejected · ${s.error ? s.error.code + ": " + s.error.message : "see steps"}</div>`
+              : "";
+        card.innerHTML = `<h2>Settlement ${s.id}</h2>${banner}<ul class="timeline">${items}</ul>`;
+      }
+
+      function renderReceipt(s) {
+        const card = $("receipt-card");
+        if (!s || !s.receipt) {
+          card.innerHTML = '<h2>Receipt &amp; anchor</h2><div class="empty">The receipt is built after the payout and anchored in ReceiptRegistry.</div>';
+          return;
+        }
+        const anchor = s.anchor
+          ? s.anchor.anchored
+            ? `<span class="chip">anchored</span> <span class="mono">${short(s.anchor.tx_hash, 10)}</span> <span class="chip gray">tag ${s.anchor.tag_verified ? "verified" : "unverified"}</span>`
+            : '<span class="chip red">not anchored</span>'
+          : "—";
+        card.innerHTML = `
+          <h2>Receipt &amp; anchor</h2>
+          <dl class="kv">
+            <dt>Receipt hash</dt>
+            <dd class="hashline"><code>${s.receipt_hash}</code><button class="copy" data-copy="${s.receipt_hash}">copy</button></dd>
+            <dt>Registry</dt><dd class="mono">${s.anchor ? s.anchor.registry : "—"}</dd>
+            <dt>Anchor</dt><dd>${anchor}</dd>
+            <dt>Network mode</dt><dd>${s.receipt.network.mode} <span class="chip gray">${s.receipt.network.name} · ${s.receipt.network.chain_id}</span></dd>
+          </dl>
+          <div class="linkrow">
+            <button class="secondary" id="verify-btn">Re-hash &amp; verify</button>
+            <button class="secondary" data-copy='${JSON.stringify(s.receipt).replace(/'/g, "&apos;")}'>Copy receipt JSON</button>
+          </div>
+          <div id="verify-out" style="margin-top:10px;font-size:12.5px"></div>
+          <pre class="receipt">${JSON.stringify(s.receipt, null, 2)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")}</pre>
+        `;
+        $("verify-btn").addEventListener("click", async () => {
+          try {
+            const out = await api("/api/receipts/verify", {
+              method: "POST",
+              body: JSON.stringify({ receipt: s.receipt, hash: s.receipt_hash }),
+            });
+            $("verify-out").innerHTML = out.matches
+              ? `<span class="chip">hash matches</span> <span class="mono">${out.recomputedHash}</span>`
+              : `<span class="chip red">hash mismatch</span> <span class="mono">${out.recomputedHash}</span>`;
+          } catch (err) {
+            $("verify-out").innerHTML = `<span class="chip red">verify failed</span> ${err.message}`;
+          }
+        });
+      }
+
+      function renderAll(data) {
+        state.data = data;
+        $("mode-text").textContent = data.badge;
+        $("net-pill").textContent = `${data.network.name} · ${data.network.chainId}`;
+        $("tag-pill").textContent = data.attributionTag;
+        $("hero-note").innerHTML =
+          data.mode === "sim"
+            ? `Simulated ledger · agent wallet <span class="mono">${short(data.agent.wallet, 6)}</span> · registry <span class="mono">${short(data.agent.registry, 6)}</span> · FX source <b>${data.fx.source}</b>`
+            : `Live RPC · agent wallet <span class="mono">${data.agent.wallet}</span> · FX source <b>${data.fx.source}</b>`;
+        $("fx-note").textContent = data.mode === "sim" ? "No funds are moved on a network." : "Transactions spend real funds.";
+        renderQuote(data.quote);
+        renderSettlement(data.settlements[0] || null);
+        renderReceipt(data.settlements[0] || null);
+      }
+
+      async function refresh() {
+        renderAll(await api("/api/state"));
+      }
+
+      async function demoPay() {
+        const btn = $("demo-pay");
+        btn.disabled = true;
+        btn.textContent = "Paying…";
+        try {
+          const out = await api(`/api/quotes/${state.data.quote.id}/demo-pay`, { method: "POST", body: "{}" });
+          const err = out.error;
+          toast(err ? `Rejected: ${err.code}` : "Settled");
+          await refresh();
+        } catch (e) {
+          toast(e.message);
+          btn.disabled = false;
+          btn.textContent = "Pay as demo buyer agent";
+        }
+      }
+
+      document.addEventListener("click", (ev) => {
+        const el = ev.target.closest("[data-copy]");
+        if (!el) return;
+        const value = el.getAttribute("data-copy");
+        navigator.clipboard?.writeText(value).then(
+          () => toast("Copied"),
+          () => toast("Copy failed")
+        );
+      });
+
+      $("quote-form").addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const btn = $("create-btn");
+        btn.disabled = true;
+        btn.textContent = "Creating…";
+        try {
+          const payload = {
+            amountUsd: $("amount").value.trim(),
+            localToken: $("local").value,
+            freelancer: { name: $("freelancer").value.trim(), country: $("country").value.trim() },
+          };
+          const payer = $("payer").value.trim();
+          if (payer) payload.payer = payer;
+          await api("/api/quotes", { method: "POST", body: JSON.stringify(payload) });
+          await refresh();
+          toast("Quote created");
+        } catch (e) {
+          toast(e.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Create quote";
+        }
+      });
+
+      refresh().catch((e) => toast(e.message));
+    </script>
+  </body>
+</html>

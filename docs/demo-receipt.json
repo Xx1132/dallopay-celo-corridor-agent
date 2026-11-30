@@ -1,0 +1,175 @@
+{
+  "settlement": {
+    "id": "s_3f7072f73030",
+    "quote_id": "q_46b6983b5302",
+    "quote_ref": "0x917bf422c9c6d5f7ae4d26415ab9bd3a72164b0dbc39d92dddc1b649b3101bed",
+    "status": "settled",
+    "created_at": "2026-11-30T18:46:51.061Z",
+    "updated_at": "2026-11-30T18:46:51.179Z",
+    "steps": [
+      {
+        "id": "quote",
+        "label": "Seller quote agreed",
+        "status": "done",
+        "tx_hash": null,
+        "detail": "0.05 USD₮ → 0.091965 IDRX to Putri",
+        "at": "2026-11-30T18:46:51.061Z"
+      },
+      {
+        "id": "payment",
+        "label": "Payment verified on-chain",
+        "status": "done",
+        "tx_hash": "0x811e93e39c75cc3dd45e35f4b24a66270563a1d3ffc98b649b913fcadb7583e0",
+        "detail": "0.05 USD₮ from 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC · tag celo_544ef6831a4a present · 1 confirmation(s)",
+        "at": "2026-11-30T18:46:51.061Z"
+      },
+      {
+        "id": "swap",
+        "label": "FX conversion (simulated corridor)",
+        "status": "done",
+        "tx_hash": "0x6d2d1e241799a7784b59cbce8d7e1cacf4dbe0f9395867ffad13bf71835f463e",
+        "detail": "1 USD₮ = 1.8439 · gross 0.092195 IDRX · simulated-corridor · tag verified",
+        "at": "2026-11-30T18:46:51.121Z"
+      },
+      {
+        "id": "payout",
+        "label": "Paid to the freelancer's own wallet",
+        "status": "done",
+        "tx_hash": "0x8b202ad06ff5bb1f8f44d70fcb506df0c29e40593448deef4ccf009e135d6afd",
+        "detail": "0.091965 IDRX → 0x90F79bf6EB2c4f870365E785982E1f101E93b906 · tag verified",
+        "at": "2026-11-30T18:46:51.150Z"
+      },
+      {
+        "id": "receipt",
+        "label": "Receipt built",
+        "status": "done",
+        "tx_hash": null,
+        "detail": "keccak256 over the canonical JSON = 0x4c3e03a005d7158be0f6619b3ac3a5dfb36bf7a41805c16a1d7af05a7ba6aabf",
+        "at": "2026-11-30T18:46:51.151Z"
+      },
+      {
+        "id": "anchor",
+        "label": "Receipt anchored",
+        "status": "done",
+        "tx_hash": "0x1e84364420500d2bb7c3c468ce91a7dedf2458358fa6cc696e8531d1c5671b5c",
+        "detail": "ReceiptRegistry.anchorReceipt · tag verified in calldata · quote locked against a second receipt",
+        "at": "2026-11-30T18:46:51.179Z"
+      }
+    ],
+    "receipt": {
+      "version": "dallopay.corridor-receipt/1",
+      "quote_id": "q_46b6983b5302",
+      "quote_hash": "0x917bf422c9c6d5f7ae4d26415ab9bd3a72164b0dbc39d92dddc1b649b3101bed",
+      "network": {
+        "name": "Celo Sepolia",
+        "chain_id": 11142220,
+        "mode": "simulated"
+      },
+      "agent": {
+        "name": "DalloPay Corridor Agent",
+        "wallet": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"
+      },
+      "freelancer": {
+        "name": "Putri",
+        "country": "Indonesia",
+        "wallet": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+      },
+      "payment": {
+        "token": {
+          "symbol": "USD₮",
+          "address": "0xd077A400968890Eacc75cdc901F0356c943e4fDb",
+          "decimals": 6
+        },
+        "amount_raw": "50000",
+        "amount_display": "0.05",
+        "payer": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "pay_to": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "tx_hash": "0x811e93e39c75cc3dd45e35f4b24a66270563a1d3ffc98b649b913fcadb7583e0",
+        "block_number": "1000001",
+        "tag_verified": true,
+        "attribution_codes": [
+          "celo_544ef6831a4a"
+        ]
+      },
+      "fx": {
+        "source": "simulated-corridor (indicative-table)",
+        "sell_token": "0xd077A400968890Eacc75cdc901F0356c943e4fDb",
+        "buy_token": "0x000000000000000000000000000000000d0d0D01",
+        "rate_ray": "",
+        "gross_amount_raw": "92195",
+        "fee_bps": 25,
+        "fee_amount_raw": "230",
+        "net_amount_raw": "91965",
+        "executed": true,
+        "simulated": true,
+        "tx_hash": "0x6d2d1e241799a7784b59cbce8d7e1cacf4dbe0f9395867ffad13bf71835f463e",
+        "tag_verified": true
+      },
+      "payout": {
+        "token": {
+          "symbol": "IDRX",
+          "address": "0x000000000000000000000000000000000d0d0D01",
+          "decimals": 6
+        },
+        "amount_raw": "91965",
+        "amount_display": "0.091965",
+        "from": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "to": "0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+        "tx_hash": "0x8b202ad06ff5bb1f8f44d70fcb506df0c29e40593448deef4ccf009e135d6afd",
+        "tag_verified": true
+      },
+      "attribution": {
+        "tag": "celo_544ef6831a4a",
+        "verified_in": {
+          "payment": true,
+          "swap": true,
+          "payout": true
+        }
+      },
+      "created_at": "2026-11-30T18:46:51.150Z"
+    },
+    "receipt_hash": "0x4c3e03a005d7158be0f6619b3ac3a5dfb36bf7a41805c16a1d7af05a7ba6aabf",
+    "anchor": {
+      "registry": "0x5B38Da6a701c568545dCfcB03FcB875f56beddC4",
+      "tx_hash": "0x1e84364420500d2bb7c3c468ce91a7dedf2458358fa6cc696e8531d1c5671b5c",
+      "anchored": true,
+      "code": "celo_544ef6831a4a",
+      "tag_verified": true
+    },
+    "verification": {
+      "code": "OK",
+      "detail": "payment verified: 0.05 USD₮ from 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC to 0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+      "checks": [
+        "quote terms hash recomputed",
+        "quote not settled before",
+        "payment tx unused",
+        "tx found in block 1000001, status success",
+        "token address matches USD₮ (0xd077A400968890Eacc75cdc901F0356c943e4fDb)",
+        "calldata decodes as ERC-20 transfer",
+        "recipient matches deposit address 0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "amount is exactly 0.05 USD₮",
+        "no payer bound to this quote",
+        "ERC-8021 suffix carries celo_544ef6831a4a (decoder + SDK agree)",
+        "1 confirmation(s)",
+        "verified inside the quote window (expires 2026-11-30T19:01:51.036Z)"
+      ],
+      "observed": {
+        "token": "0xd077A400968890Eacc75cdc901F0356c943e4fDb",
+        "to": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "amount_raw": "50000",
+        "amount_display": "0.05",
+        "payer": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "block_number": "1000001",
+        "confirmations": "1",
+        "attribution_codes": [
+          "celo_544ef6831a4a"
+        ]
+      }
+    },
+    "error": null
+  },
+  "verification": {
+    "matches": true,
+    "recomputedHash": "0x4c3e03a005d7158be0f6619b3ac3a5dfb36bf7a41805c16a1d7af05a7ba6aabf"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "name": "dallopay-celo-corridor-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DalloPay Corridor Agent — a cross-currency payout agent for Celo: a seller quotes a payment in USD₮, a buyer agent pays on-chain, the agent verifies the payment, converts it, pays out the local stablecoin to the freelancer's own wallet and anchors a receipt. Celo Agents Open for Business.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "tsx src/server.ts",
+    "demo": "tsx src/cli/demo.ts",
+    "check": "tsx src/cli/check.ts",
+    "fx:preview": "tsx src/cli/fx-preview.ts",
+    "quote": "tsx src/cli/quote.ts",
+    "tag:proof": "tsx src/cli/tag-proof.ts",
+    "agent:metadata": "tsx src/cli/agent-metadata.ts",
+    "deploy:registry": "tsx scripts/deploy.ts",
+    "erc8004:register": "tsx scripts/register-erc8004.ts",
+    "contract:compile": "hardhat compile",
+    "contract:test": "hardhat test",
+    "test": "node --import tsx --test test/*.test.ts",
+    "screenshots": "tsx scripts/screenshots.ts"
+  },
+  "dependencies": {
+    "@celo/attribution-tags": "^0.7.0",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3",
+    "viem": "^2.58.8"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.25",
+    "@types/node": "^20.19.43",
+    "chai": "^4.5.0",
+    "hardhat": "^2.28.0",
+    "playwright": "^1.65.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
+}

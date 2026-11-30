@@ -1,0 +1,112 @@
+{
+  "checkedAt": "2026-11-30T18:33:05.088Z",
+  "network": {
+    "name": "Celo Sepolia",
+    "chainId": 11142220,
+    "rpc": "https://forno.celo-sepolia.celo-testnet.org",
+    "explorer": "https://sepolia.celoscan.io"
+  },
+  "agentAddress": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+  "registryAddress": null,
+  "attributionTag": "celo_544ef6831a4a",
+  "checks": [
+    {
+      "name": "rpc",
+      "ok": true,
+      "detail": "chainId 11142220, head block 42779593",
+      "evidence": {
+        "chainId": 11142220,
+        "blockNumber": "42779593"
+      }
+    },
+    {
+      "name": "usdt token",
+      "ok": true,
+      "detail": "0xd077A400968890Eacc75cdc901F0356c943e4fDb is \"USD₮\" with 6 decimals",
+      "evidence": {
+        "symbol": "USD₮",
+        "decimals": 6
+      }
+    },
+    {
+      "name": "erc-8004 identityRegistry",
+      "ok": true,
+      "detail": "0x8004A818BFB912233c491871b3d84c89A494BD9e has contract code",
+      "evidence": {
+        "address": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+        "bytecodeSize": 130
+      }
+    },
+    {
+      "name": "erc-8004 reputationRegistry",
+      "ok": true,
+      "detail": "0x8004B663056A597Dffe9eCcC1965A193B7388713 has contract code",
+      "evidence": {
+        "address": "0x8004B663056A597Dffe9eCcC1965A193B7388713",
+        "bytecodeSize": 130
+      }
+    },
+    {
+      "name": "agent wallet",
+      "ok": true,
+      "detail": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8 holds 0 (raw) USD₮ and 0 wei CELO",
+      "evidence": {
+        "celo": "0",
+        "usdt": "0"
+      }
+    },
+    {
+      "name": "textile corridor",
+      "ok": false,
+      "detail": "Textile FX /rfq/levels?chainId=11142220 → HTTP 400 invalid_request"
+    },
+    {
+      "name": "attribution suffix",
+      "ok": true,
+      "detail": "suffix 0x63656c6f5f353434656636383331613461110080218021802180218021802180218021 (35 bytes) decodes to [celo_544ef6831a4a], SDK cross-check true",
+      "evidence": {
+        "suffix": "0x63656c6f5f353434656636383331613461110080218021802180218021802180218021",
+        "codes": [
+          "celo_544ef6831a4a"
+        ],
+        "offset": 68,
+        "crossChecked": true
+      }
+    },
+    {
+      "name": "faucetdrops celo",
+      "ok": true,
+      "detail": "HTTP 200 (no funds requested; captcha not attempted)"
+    },
+    {
+      "name": "faucetdrops usdt",
+      "ok": true,
+      "detail": "HTTP 200 (no funds requested; captcha not attempted)"
+    },
+    {
+      "name": "celo sepolia faucet",
+      "ok": true,
+      "detail": "HTTP 200 (no funds requested; captcha not attempted)"
+    }
+  ],
+  "textilePreview": null,
+  "faucets": [
+    {
+      "name": "CELO (hackathon)",
+      "url": "https://app.faucetdrops.io/faucet/celo-agentic-hackathons-celo-3585",
+      "code": "PM2M4C",
+      "amount": "0.25 CELO per request"
+    },
+    {
+      "name": "USD₮ (hackathon)",
+      "url": "https://app.faucetdrops.io/faucet/celo-agentic-hackathons-usdt-c654",
+      "code": "QXO4ND",
+      "amount": "0.10 USD₮ per request"
+    },
+    {
+      "name": "CELO Sepolia",
+      "url": "https://faucet.celo.org/celo-sepolia",
+      "amount": "1 CELO (3 with GitHub login)"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+/* Bundled UI fonts: subsets of Liberation Sans / Liberation Mono (SIL OFL 1.1, see fonts/LICENSE.txt).
+   Shipping them keeps the dashboard identical on machines without a UI font of their own. */
+@font-face {
+  font-family: "DalloPay Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/LiberationSans-Regular.ttf") format("truetype");
+}
+@font-face {
+  font-family: "DalloPay Sans";
+  font-style: normal;
+  font-weight: 600 700;
+  font-display: swap;
+  src: url("/fonts/LiberationSans-Bold.ttf") format("truetype");
+}
+@font-face {
+  font-family: "DalloPay Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/LiberationMono-Regular.ttf") format("truetype");
+}

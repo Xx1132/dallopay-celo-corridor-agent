@@ -1,0 +1,15 @@
+node_modules/
+dist/
+artifacts/
+cache/
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.sqlite
+out/
+receipts-out/
+browser/
+*.log
+.tmp/

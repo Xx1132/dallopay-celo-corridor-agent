@@ -1,2 +1,280 @@
-# dallopay-celo-corridor-agent
-DalloPay Stablecoin Corridor Agent for Celo Agents Open for Business
+# DalloPay Corridor Agent
+
+A settlement agent for people who are paid in dollars but live in local currency.
+
+A client pays a freelancer in **USD₮ on Celo**. The agent takes that payment, converts it on an FX
+rail, pays out the **local stablecoin to the freelancer's own wallet**, and anchors **one receipt**
+that lists every transaction. Every transaction carries the Celo hackathon attribution code
+`celo_544ef6831a4a` as an ERC-8021 calldata suffix — and the registry contract refuses to store a
+receipt that arrives without it.
+
+Built for **Celo · Agents Open for Business** (Track 1, Stablecoin Corridors).
+
+![Settlement dashboard](docs/screenshots/02-settlement-receipt.png)
+
+![Payment link](docs/screenshots/01-payment-link.png)
+
+---
+
+## What it does (30 seconds)
+
+1. **Seller quote.** `POST /api/quotes {amountUsd:"0.05", localToken:"IDRX"}` freezes the terms for
+   15 minutes: how much USD₮ must arrive, at which token address, at which deposit address, which
+   local token leaves, to which freelancer wallet, at which FX source and fee. The terms hash
+   (`keccak256` over the canonical JSON) is returned with the quote.
+2. **Buyer pays.** The buyer agent sends a plain ERC-20 transfer to the quote's deposit address with
+   the ERC-8021 suffix appended. No API key, no session, no custom contract to call.
+3. **Agent verifies.** Before anything moves, the agent checks the transaction on-chain: token
+   address, deposit address, **exact** amount, bound payer, attribution suffix (parsed byte by byte
+   *and* cross-checked against the official Celo SDK), confirmations, replay, quote window. Any
+   mismatch is refused with a code — `AMOUNT_MISMATCH`, `RECIPIENT_MISMATCH`, `WRONG_ATTRIBUTION_TAG`,
+   `TX_ALREADY_USED`, `QUOTE_EXPIRED`, … — never rounded, never "accepted anyway".
+4. **Convert, pay out.** The payment becomes the local stablecoin (Textile FX in live mode; a
+   deterministic simulated corridor in the demo), and the net amount leaves to the freelancer's own
+   wallet. Both legs are tagged transactions.
+5. **Receipt + anchor.** A canonical JSON receipt lists every hash; its `keccak256` is anchored in
+   `ReceiptRegistry`, which re-parses `msg.data` to prove the anchoring transaction itself was
+   tagged, and refuses a second receipt for the same quote.
+
+The UI is one page: quote → payment request link → settlement timeline → receipt with a
+"Re-hash & verify" button. The badge reads **Celo Testnet · Demo** because that ledger is simulated.
+
+---
+
+## Verified / Not verified
+
+Everything below was produced by this repository. Hashes are real values; anything that could not be
+proven is marked and the reason is given.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Contract + tests (on-chain ERC-8021 parsing, duplicate quote/receipt, zero checks, permissionless) | **Verified** | `npm run contract:test` → 10 passing; `contracts/ReceiptRegistry.sol` |
+| Corridor flow end to end (quote → verify → convert → payout → receipt → anchor) | **Verified** on the simulated ledger | `npm run demo`; receipt hash `0x4c3e03a005d7158be0f6619b3ac3a5dfb36bf7a41805c16a1d7af05a7ba6aabf` (`docs/demo-receipt.json`, re-hashed → matches) |
+| Payment verification, replay protection, amount/recipient/token/payer/tag rejection | **Verified** | `test/verify.test.ts` (13 tests), `test/settlement.test.ts` (7 tests) |
+| ERC-8021 suffix format (`[codes][len][schema 0][marker]`), encode + independent decode + SDK cross-check | **Verified** | `npm run tag:proof` → `docs/tag-proof.json` (35-byte suffix at byte offset 68 of a real `transfer` call) |
+| Celo mainnet RPC reachable, USD₮ token, ERC-8004 registries have code | **Verified** live | `NETWORK=celo-mainnet npm run check` → 11/11, `docs/chain-check-celo-mainnet.json` (chainId 42220) |
+| Celo Sepolia RPC + USD₮ `0xd077A400…4fDb` are real ("USD₮", 6 decimals) | **Verified** live | `NETWORK=celo-sepolia npm run check` → `docs/chain-check-celo-sepolia.json` |
+| Textile FX has a live USD₮→IDRX corridor on Celo mainnet; 0.05 USD₮ previews at 0.092196 IDRX | **Verified** live | `docs/chain-check-celo-mainnet.json`, `docs/textile-preview.json`, `npm run fx:preview` |
+| Textile FX client (preview / firm request with `takerProof` / submit with `X-Rfq-Claim` / status) | **Verified** against a local stub that replays the documented API | `test/textile.test.ts` (9 tests) |
+| A2A agent card and ERC-8004 registration document | **Verified** (served and shape-tested) | `GET /.well-known/agent-card.json`, `GET /agent/registration.json`, `test/server.test.ts` |
+| Real Celo mainnet transaction (payment, swap, payout, anchor) | **Not verified — not run** | This build never spends funds. Needs a funded wallet, an external recipient and the user's approval (see "Run a real conversion"). |
+| Firm Textile FX quote / actual FX conversion | **Not verified — not requested** | A firm quote locks maker inventory for a funded `taker`; no funded wallet was used. Corridor minimum is **1 USD₮** (`minSellAmount 1000000`), above the 0.05 USD₮ demo size. |
+| ERC-8004 on-chain registration (`agentId`) | **Not done** | `npm run erc8004:register -- --yes` exists and is gated; it spends gas, so it was not run. `registrations: []` until then. |
+| ReceiptRegistry deployed to Celo | **Not done** | `npm run deploy:registry -- --yes` exists and is gated for the same reason. |
+| Live swap path (`src/fx/swap.ts` `TextileSwap`) | **Not exercised** | Written against the documented API, disabled unless `ALLOW_LIVE_MAINNET=1`; the simulated swap is what runs. |
+| Faucet claim | **Not claimed** | Faucets reachable (HTTP 200); captcha/API-key flows were not attempted. Addresses and codes below. |
+
+**Honest numbers.** DalloPay is a one-person, non-custodial stablecoin checkout (dallopay.com) with
+no settled payments and no revenue. This repository is new code written during the hackathon window.
+The demo moves simulated value only. The FX figures are the prices the live Textile FX preview
+returned on **2026-12-01**, not a promise of execution.
+
+---
+
+## How it works
+
+```
+ buyer agent                corridor agent (this repo)                     Celo
+     │                              │                                        │
+     │  POST /api/quotes            │                                        │
+     ├─────────────────────────────▶│  rate (indicative | Textile preview)   │
+     │◀─────────────────────────────┤  terms_hash = keccak(canonical terms)  │
+     │                              │                                        │
+     │  ERC-20 transfer + 8021 tag  │                                        │
+     ├──────────────────────────────┼───────────────────────────────────────▶│
+     │                              │  verifyPayment(): token, to, amount,   │
+     │                              │  payer, tag, confirmations, replay,    │
+     │                              │  quote window                          │
+     │                              │                                        │
+     │                              │  swap  (Textile FX | simulated)  ─────▶│  tagged
+     │                              │  payout to freelancer's wallet  ──────▶│  tagged
+     │                              │  receipt = keccak(canonical JSON)      │
+     │                              │  anchorReceipt(hash, quoteId, …) ─────▶│  tagged + contract
+     │                              │                                        │  re-parses msg.data
+     │  GET /api/settlements/:id    │                                        │
+     │◀─────────────────────────────┤  timeline + receipt + anchor           │
+```
+
+### Design decisions that matter
+
+- **The quote is the contract.** Amount, token, deposit address, payout wallet, fee and FX source
+  are hashed into `terms_hash`. Verification recomputes it; a quote edited in the store is rejected
+  (`TERMS_TAMPERED`) even if the payment itself is perfect.
+- **Exact amounts, both directions.** Underpayment is a shortfall; overpayment cannot be refunded by
+  an agent with no support desk, so it is refused too.
+- **Replay protection in two places.** The store consumes the payment hash before any value moves
+  (so two in-flight requests cannot both pass), and the contract rejects a second receipt for the
+  same `quoteId`.
+- **The tag is enforced on chain, not in a README.** `ReceiptRegistry.anchorReceipt` reads the
+  ERC-8021 suffix out of `msg.data` and reverts with `MissingAttributionTag` when it is absent or
+  carries a different code. Trailing calldata is invisible to the ABI decoder, so this costs nothing
+  at execution and makes "we tagged every transaction" a state transition condition.
+- **Tagging at the client.** In RPC mode the suffix is attached with
+  `createWalletClient({ dataSuffix })`, the pattern Celo recommends, so a future call site cannot
+  forget it.
+- **A failed anchor does not rewrite history.** If anchoring fails after the payout, the settlement
+  stays `settled` with `anchor.anchored = false` — the freelancer did receive the money, and
+  reporting otherwise would misstate it.
+- **Demo mode is loud.** Simulated receipts say `network.mode = "simulated"`, the UI badge says
+  `Celo Testnet · Demo`, and `docs/demo-receipt.json` is labelled as simulated. Nothing simulated is
+  presented as on-chain.
+
+---
+
+## Run it
+
+Requires Node 20+ (Node 22 recommended — Hardhat's EDR warns on 20).
+
+```bash
+npm install
+npm run demo          # full corridor on the simulated ledger, writes docs/demo-receipt.json
+npm start             # http://localhost:8787  (dashboard)  ·  /pay/:id (payment link)
+npm test              # 61 unit tests (node:test)
+npm run contract:test # 10 Hardhat tests for ReceiptRegistry
+npm run typecheck && npm run build
+```
+
+If `npm run contract:test` fails with `Cannot find module '@nomicfoundation/edr-…'`, the optional
+platform binary was skipped during install: `npm install --include=optional`.
+
+### Read-only checks against live Celo
+
+```bash
+NETWORK=celo-mainnet npm run check        # RPC, token, ERC-8004 registries, corridor, faucets
+NETWORK=celo-sepolia npm run check
+NETWORK=celo-mainnet npm run fx:preview -- --usd=0.05   # live Textile FX preview
+npm run tag:proof                         # byte-level ERC-8021 proof
+npm run agent:metadata                    # out/agent-card.json, out/erc8004-registration.json
+npm run screenshots                       # regenerates docs/screenshots (needs Playwright's chromium)
+```
+
+### Configuration
+
+Copy `.env.example` to `.env`. Nothing secret belongs in the repository; `.env*` is ignored and the
+only key the code ever reads is `AGENT_PRIVATE_KEY`.
+
+| Variable | Meaning |
+| --- | --- |
+| `NETWORK` | `celo-sepolia` (default) or `celo-mainnet` |
+| `CHAIN_MODE` | `sim` (default, simulated ledger) or `rpc` (real node; needs key + registry) |
+| `AGENT_PRIVATE_KEY` | corridor wallet; only read in `rpc` mode and by the deploy/register scripts |
+| `REGISTRY_ADDRESS` | `ReceiptRegistry` deployment |
+| `RECIPIENT_ADDRESS` | the freelancer's own wallet (must not be funded by us) |
+| `ATTRIBUTION_TAG` | `celo_544ef6831a4a` |
+| `FX_SOURCE` | `indicative` (bundled table from the live preview) or `textile-preview` (live preview per quote) |
+| `FEE_BPS` | corridor fee, default 25 bps of the local amount |
+| `ALLOW_LIVE_MAINNET` | must be `1` for the live Textile swap path |
+
+---
+
+## Attribution (ERC-8021)
+
+Wire format, schema 0:
+
+```
+[ codes: utf-8, comma separated ][ 1 byte length ][ 1 byte schema = 0x00 ][ 16 byte marker 0x8021 × 8 ]
+```
+
+For `celo_544ef6831a4a` that is 35 bytes:
+
+```
+63656c6f5f353434656636383331613461 11 00 802180218021802180218021802180218021
+└──────── "celo_544ef6831a4a" ─────┘ len schema        marker
+```
+
+`npm run tag:proof` builds a real USD₮ `transfer` call, appends the suffix, and decodes it twice —
+with our own parser and with `@celo/attribution-tags` — so a regression in either direction shows up.
+The contract performs a third, independent parse on chain.
+
+---
+
+## Receipts and the registry
+
+```bash
+npm run contract:compile
+NETWORK=celo-sepolia AGENT_PRIVATE_KEY=0x… npm run deploy:registry -- --yes
+# → add REGISTRY_ADDRESS to .env
+```
+
+`ReceiptRegistry` stores `{receiptHash, quoteId, payer, payTo, usdAmountRaw, payoutAmountRaw, flowId,
+anchoredAt, anchoredBy}` and is ownerless: anchoring is permissionless, append-only, and the only
+transitions are "not anchored → anchored" and "quote not settled → quote settled".
+
+Anyone can verify a receipt without trusting the agent:
+
+```bash
+curl -s localhost:8787/api/settlements/<id> | jq '.settlement.receipt' > receipt.json
+curl -s -X POST localhost:8787/api/receipts/verify \
+  -H 'Content-Type: application/json' \
+  -d "{\"receipt\": $(cat receipt.json), \"hash\": \"0x…\"}"
+```
+
+---
+
+## Agent identity
+
+- **A2A agent card** — `GET /.well-known/agent-card.json` (protocol 0.3.0, three skills:
+  quote, verify payment, verify receipt).
+- **ERC-8004 registration** — `GET /agent/registration.json`, type
+  `https://eips.ethereum.org/EIPS/eip-8004#registration-v1`, services `web` + `A2A`, `x402Support:
+  true`, `supportedTrust: ["reputation"]`.
+- **Register** — `AGENT_PRIVATE_KEY=0x… npm run erc8004:register -- --yes`. It embeds the
+  registration file as a `data:` URI, mints the identity to that wallet, reads the `agentId` from the
+  `Registered` event, and tells you to set `AGENT_ID` so the served file publishes
+  `registrations: [{agentId, agentRegistry}]`. Until that runs, the file lists no registrations.
+- **Registries used** (from docs.celo.org): Celo mainnet identity
+  `0x8004A169FB4a3325136EB29fA0ceB6D2e539a432`, Sepolia identity
+  `0x8004A818BFB912233c491871b3d84c89A494BD9e`. Both were confirmed to hold code by `npm run check`.
+
+---
+
+## Run a real conversion
+
+The pieces exist; what is missing is money and a person on the other side. In order:
+
+1. **Wallet.** Put a Celo address in `AGENT_ADDRESS` and fund it:
+   - CELO for gas — https://app.faucetdrops.io/faucet/celo-agentic-hackathons-celo-3585 (code `PM2M4C`,
+     0.25 CELO) or https://faucet.celo.org/celo-sepolia
+   - USD₮ — https://app.faucetdrops.io/faucet/celo-agentic-hackathons-usdt-c654 (code `QXO4ND`, 0.10 USD₮)
+2. **External recipient.** One real person, outside the team, who agrees to be named, with their own
+   Celo wallet that this project has never funded. Set `RECIPIENT_ADDRESS`, `FREELANCER_NAME`,
+   `FREELANCER_COUNTRY`.
+3. **Size.** Textile FX enforces a **1 USD₮ minimum** on firm quotes (`minSellAmount 1000000` from
+   `/v2/rfq/levels`), and that floor is $1 of notional — so the real conversion is 1 USD₮, not the
+   0.05 USD₮ the demo uses. Buyers can pay the agent in any amount; the corridor conversion is what
+   has the floor.
+4. **Deploy the registry** (`npm run deploy:registry -- --yes`), then set `CHAIN_MODE=rpc`.
+5. **Convert.** `NETWORK=celo-mainnet AGENT_PRIVATE_KEY=… npm run quote -- --usd=1` prints the firm
+   quote, its expiry and whether the tag is present in the swap calldata; `--execute` approves and
+   sends. The same path runs inside the settlement pipeline when `ALLOW_LIVE_MAINNET=1`.
+6. **Register the identity** and submit the hashes to the hackathon entry.
+
+---
+
+## Layout
+
+```
+contracts/ReceiptRegistry.sol      tag-enforcing receipt anchor (ownerless)
+contract-test/                     Hardhat tests for the contract (10)
+src/networks.ts                    Celo networks, tokens, ERC-8004 registries — every address sourced
+src/tag.ts                         ERC-8021 encode/decode/verify (SDK + independent parser)
+src/chain.ts                       ChainReader/Writer; SimChain (deterministic) and RpcChain (viem)
+src/quote.ts                       seller quote, terms hash, expiry
+src/verify.ts                      on-chain payment verification and its rejection codes
+src/settlement.ts                  verify → swap → payout → receipt → anchor
+src/receipt.ts                     canonical JSON + keccak256
+src/fx/textile.ts                  Textile FX v2 RFQ client
+src/fx/rates.ts                    rate providers (indicative table, live preview)
+src/fx/swap.ts                     simulated corridor + live Textile swap
+src/agentCard.ts                   A2A card + ERC-8004 registration document
+src/server.ts                      HTTP API, agent card routes, static UI
+public/index.html, pay.html        dashboard and payment link
+docs/                              screenshots, receipt, tag proof, chain checks, FX preview
+```
+
+---
+
+## License
+
+MIT. Bundled UI fonts are subsets of Liberation Sans/Mono under the SIL OFL 1.1
+(`public/fonts/LICENSE.txt`).

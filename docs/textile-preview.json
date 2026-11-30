@@ -1,0 +1,32 @@
+{
+  "requestedAt": "2026-11-30T18:45:27.692Z",
+  "network": {
+    "name": "Celo Mainnet",
+    "chainId": 42220
+  },
+  "request": {
+    "chainId": 42220,
+    "sellToken": "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",
+    "buyToken": "0x18Bc5bcC660cf2B9cE3cd51a404aFe1a0cBD3C22",
+    "sellAmount": "50000"
+  },
+  "response": {
+    "data": {
+      "status": "preview",
+      "sellAmount": "50000",
+      "buyAmount": "92196",
+      "feeAmount": "9",
+      "takerPays": "50000",
+      "rateRay": "54222525923033537246735",
+      "routing": {
+        "preferenceApplied": false,
+        "restrictionApplied": false,
+        "fallbackUsed": false,
+        "targetMakerWallets": [],
+        "preferredQuotesReceived": 0,
+        "openMarketQuotesReceived": 0
+      },
+      "availableSellAmount": "391605728088"
+    }
+  }
+}

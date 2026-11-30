@@ -1,0 +1,186 @@
+{
+  "checkedAt": "2026-11-30T18:45:44.218Z",
+  "network": {
+    "name": "Celo Mainnet",
+    "chainId": 42220,
+    "rpc": "https://forno.celo.org",
+    "explorer": "https://celoscan.io"
+  },
+  "agentAddress": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+  "registryAddress": null,
+  "attributionTag": "celo_544ef6831a4a",
+  "checks": [
+    {
+      "name": "rpc",
+      "ok": true,
+      "detail": "chainId 42220, head block 84163578",
+      "evidence": {
+        "chainId": 42220,
+        "blockNumber": "84163578"
+      }
+    },
+    {
+      "name": "usdt token",
+      "ok": true,
+      "detail": "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e is \"USD₮\" with 6 decimals",
+      "evidence": {
+        "symbol": "USD₮",
+        "decimals": 6
+      }
+    },
+    {
+      "name": "erc-8004 identityRegistry",
+      "ok": true,
+      "detail": "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432 has contract code",
+      "evidence": {
+        "address": "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
+        "bytecodeSize": 130
+      }
+    },
+    {
+      "name": "erc-8004 reputationRegistry",
+      "ok": true,
+      "detail": "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63 has contract code",
+      "evidence": {
+        "address": "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63",
+        "bytecodeSize": 130
+      }
+    },
+    {
+      "name": "agent wallet",
+      "ok": true,
+      "detail": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8 holds 0 (raw) USD₮ and 0 wei CELO",
+      "evidence": {
+        "celo": "0",
+        "usdt": "0"
+      }
+    },
+    {
+      "name": "textile corridor",
+      "ok": true,
+      "detail": "USD₮→IDRX corridor live on 42220; minSellAmount 1000000 raw (1 USD₮), 9 maker levels",
+      "evidence": {
+        "sellToken": "0x48065fbbe25f71c9282ddf5e1cd6d6a887483d5e",
+        "buyToken": "0x18bc5bcc660cf2b9ce3cd51a404afe1a0cbd3c22",
+        "sellDecimals": 6,
+        "buyDecimals": 2,
+        "minSellAmount": "1000000",
+        "maxSellAmount": "391605728088",
+        "levels": [
+          {
+            "sellAmount": "1000000",
+            "buyAmount": "1843902"
+          },
+          {
+            "sellAmount": "3916057280",
+            "buyAmount": "7220822223"
+          },
+          {
+            "sellAmount": "9790143202",
+            "buyAmount": "18052055558"
+          },
+          {
+            "sellAmount": "19580286404",
+            "buyAmount": "36104111117"
+          },
+          {
+            "sellAmount": "39160572808",
+            "buyAmount": "72208222234"
+          },
+          {
+            "sellAmount": "97901432022",
+            "buyAmount": "180520555588"
+          },
+          {
+            "sellAmount": "195802864044",
+            "buyAmount": "361041111176"
+          },
+          {
+            "sellAmount": "293704296066",
+            "buyAmount": "541561666764"
+          },
+          {
+            "sellAmount": "391605728088",
+            "buyAmount": "722082222352"
+          }
+        ]
+      }
+    },
+    {
+      "name": "textile preview",
+      "ok": true,
+      "detail": "0.05 USD₮ previews at 92196 raw IDRX, takerPays 50000, fee 9",
+      "evidence": {
+        "status": "preview",
+        "buyAmount": "92196",
+        "feeAmount": "9"
+      }
+    },
+    {
+      "name": "attribution suffix",
+      "ok": true,
+      "detail": "suffix 0x63656c6f5f353434656636383331613461110080218021802180218021802180218021 (35 bytes) decodes to [celo_544ef6831a4a], SDK cross-check true",
+      "evidence": {
+        "suffix": "0x63656c6f5f353434656636383331613461110080218021802180218021802180218021",
+        "codes": [
+          "celo_544ef6831a4a"
+        ],
+        "offset": 68,
+        "crossChecked": true
+      }
+    },
+    {
+      "name": "faucetdrops celo",
+      "ok": true,
+      "detail": "HTTP 200 (no funds requested; captcha not attempted)"
+    },
+    {
+      "name": "faucetdrops usdt",
+      "ok": true,
+      "detail": "HTTP 200 (no funds requested; captcha not attempted)"
+    },
+    {
+      "name": "celo sepolia faucet",
+      "ok": true,
+      "detail": "HTTP 200 (no funds requested; captcha not attempted)"
+    }
+  ],
+  "textilePreview": {
+    "data": {
+      "status": "preview",
+      "sellAmount": "50000",
+      "buyAmount": "92196",
+      "feeAmount": "9",
+      "takerPays": "50000",
+      "rateRay": "54222525923033537246735",
+      "routing": {
+        "preferenceApplied": false,
+        "restrictionApplied": false,
+        "fallbackUsed": false,
+        "targetMakerWallets": [],
+        "preferredQuotesReceived": 0,
+        "openMarketQuotesReceived": 0
+      },
+      "availableSellAmount": "391605728088"
+    }
+  },
+  "faucets": [
+    {
+      "name": "CELO (hackathon)",
+      "url": "https://app.faucetdrops.io/faucet/celo-agentic-hackathons-celo-3585",
+      "code": "PM2M4C",
+      "amount": "0.25 CELO per request"
+    },
+    {
+      "name": "USD₮ (hackathon)",
+      "url": "https://app.faucetdrops.io/faucet/celo-agentic-hackathons-usdt-c654",
+      "code": "QXO4ND",
+      "amount": "0.10 USD₮ per request"
+    },
+    {
+      "name": "CELO Sepolia",
+      "url": "https://faucet.celo.org/celo-sepolia",
+      "amount": "1 CELO (3 with GitHub login)"
+    }
+  ]
+}
