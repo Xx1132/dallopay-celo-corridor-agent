@@ -73,9 +73,9 @@ export const CELO_MAINNET: NetworkInfo = {
     IDRX: {
       symbol: "IDRX",
       address: "0x18Bc5bcC660cf2B9cE3cd51a404aFe1a0cBD3C22",
-      decimals: 6,
+      decimals: 2,
       verified: true,
-      note: "Indonesia. decimals confirmed by the Textile FX levels feed (buyDecimals 6).",
+      note: "IDRX has two decimals on Celo mainnet, confirmed in Blockscout and the Textile FX levels feed.",
     },
     cNGN: {
       symbol: "cNGN",

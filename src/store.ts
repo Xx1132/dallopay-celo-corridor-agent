@@ -70,17 +70,13 @@ export class Store {
 
   private load(): void {
     if (!existsSync(this.file)) return;
-    try {
-      const state = JSON.parse(readFileSync(this.file, "utf8")) as StateFile;
-      for (const q of state.quotes ?? []) this.quotes.set(q.id, q);
-      for (const s of state.settlements ?? []) this.settlements.set(s.id, s);
-      for (const h of state.usedPaymentTx ?? []) this.usedPaymentTx.add(h.toLowerCase());
-    } catch {
-      // A corrupt state file must not stop the agent from starting; it starts empty instead.
-      this.quotes.clear();
-      this.settlements.clear();
-      this.usedPaymentTx.clear();
+    const state = JSON.parse(readFileSync(this.file, "utf8")) as StateFile;
+    if (state.version !== 1 || ![state.quotes, state.settlements, state.usedPaymentTx].every(Array.isArray)) {
+      throw new Error("Invalid settlement state. Restore the original state file before starting.");
     }
+    for (const q of state.quotes) this.quotes.set(q.id, q);
+    for (const s of state.settlements) this.settlements.set(s.id, s);
+    for (const h of state.usedPaymentTx) this.usedPaymentTx.add(h.toLowerCase());
   }
 
   private persist(): void {
@@ -119,9 +115,15 @@ export class Store {
     return this.settlements.get(id) ?? null;
   }
 
-  findSettlementByQuote(quoteId: string): Settlement | null {
-    for (const s of this.settlements.values()) if (s.quote_id === quoteId) return s;
+  activeSettlement(quoteId: string): Settlement | null {
+    for (const s of this.settlements.values()) {
+      if (s.quote_id === quoteId && s.verification?.code === "OK") return s;
+    }
     return null;
+  }
+
+  findSettlementByQuote(quoteId: string): Settlement | null {
+    return this.activeSettlement(quoteId) ?? this.listSettlements().find(s => s.quote_id === quoteId) ?? null;
   }
 
   listSettlements(): Settlement[] {
@@ -136,7 +138,8 @@ export class Store {
     return [...this.usedPaymentTx];
   }
 
-  markPaymentTxUsed(hash: string): void {
+  claimPayment(hash: string, settlement: Settlement): void {
+    this.settlements.set(settlement.id, settlement);
     this.usedPaymentTx.add(hash.toLowerCase());
     this.persist();
   }

@@ -49,7 +49,7 @@ describe("HTTP surface", () => {
     assert.match(res.headers.get("content-type") ?? "", /application\/json/);
     assert.equal(card.protocolVersion, "0.3.0");
     assert.equal(card.name, "DalloPay Corridor Agent");
-    assert.equal(card.url, ctx.cfg.publicUrl);
+    assert.equal(card.url, `${ctx.cfg.publicUrl}/a2a`);
     assert.equal(card.provider.organization, "DalloPay");
     assert.equal(card.preferredTransport, "JSONRPC");
     assert.deepEqual(
@@ -61,12 +61,27 @@ describe("HTTP surface", () => {
       assert.ok(skill.examples.length > 0);
       assert.deepEqual(skill.inputModes, ["application/json"]);
     }
-    assert.equal(card.x402Support, true);
+    assert.equal(card.x402Support, false);
     assert.equal(card.payment.network, "eip155:11142220");
     assert.equal(card.payment.asset, ctx.cfg.network.usdt.address);
     assert.equal(card.payment.payTo, ctx.cfg.agentAddress);
     assert.equal(card.attribution.tag, "celo_544ef6831a4a");
     assert.equal(card.attribution.standard, "ERC-8021");
+  });
+
+  test("the advertised A2A JSON-RPC endpoint handles a structured quote and rejects unknown skills", async () => {
+    const ask = (skill: string) => post("/a2a", {
+      jsonrpc: "2.0", id: 3, method: "message/send",
+      params: { message: { messageId: "buyer-1", kind: "message", role: "user", parts: [
+        { kind: "data", data: { skill, amountUsd: "0.05" } },
+      ] } },
+    });
+    const quoteReply = await (await ask("quote_corridor_payout")).json();
+    assert.equal(quoteReply.id, 3);
+    assert.equal(quoteReply.result.role, "agent");
+    assert.equal(quoteReply.result.parts[0].data.quote.payment.amount_raw, "50000");
+    const error = await (await ask("unknown")).json();
+    assert.equal(error.error.code, -32602);
   });
 
   test("the ERC-8004 registration file validates against #registration-v1", async () => {
@@ -76,7 +91,7 @@ describe("HTTP surface", () => {
     assert.equal(reg.type, "https://eips.ethereum.org/EIPS/eip-8004#registration-v1");
     assert.equal(reg.name, "DalloPay Corridor Agent");
     assert.equal(reg.active, true);
-    assert.equal(reg.x402Support, true);
+    assert.equal(reg.x402Support, false);
     assert.deepEqual(reg.supportedTrust, ["reputation"]);
     assert.deepEqual(
       reg.services.map((s: { name: string }) => s.name),
@@ -100,6 +115,7 @@ describe("HTTP surface", () => {
 
     const again = await (await get(`/api/quotes/${quote.id}`)).json();
     assert.equal(again.quote.terms_hash, quote.terms_hash);
+    assert.equal(again.walletTransaction, null, "demo must never expose a wallet transaction");
   });
 
   test("a malformed quote request is refused with a readable error", async () => {

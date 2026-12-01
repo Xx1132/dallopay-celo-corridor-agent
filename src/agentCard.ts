@@ -1,5 +1,5 @@
 import type { AppConfig } from "./config.js";
-import { CELO_MAINNET } from "./networks.js";
+
 
 /**
  * The two documents an ERC-8004 / A2A agent is expected to publish.
@@ -85,7 +85,7 @@ const SKILLS: AgentSkill[] = [
     id: "verify_receipt",
     name: "Re-hash and verify a corridor receipt",
     description:
-      "Recomputes keccak256 over the canonical receipt JSON and compares it with the hash anchored in ReceiptRegistry on Celo. Anyone holding a receipt can check it without trusting the agent.",
+      "Recomputes keccak256 over the canonical receipt JSON and compares it with the supplied hash. The registry anchor can be checked independently. Anyone holding a receipt can check it without trusting the agent.",
     tags: ["receipts", "audit", "celo"],
     examples: ['POST /api/receipts/verify {"receipt":{…},"hash":"0x…"}'],
     inputModes: ["application/json"],
@@ -104,29 +104,22 @@ export function buildAgentCard(cfg: AppConfig): AgentCard {
     name: cfg.agentName,
     description:
       "A settlement agent for freelancers who are paid in dollars and live in local currency: it takes a USD₮ payment on Celo, converts it on the FX rail quoted in the payment terms, pays the local stablecoin to the freelancer's own wallet, and anchors a receipt that lists every transaction.",
-    url: base,
+    url: `${base}/a2a`,
     preferredTransport: "JSONRPC",
     version: cfg.agentVersion,
     provider: { organization: "DalloPay", url: "https://dallopay.com" },
     documentationUrl: `${base}/agent`,
-    capabilities: { streaming: false, pushNotifications: false, stateTransitionHistory: true },
+    capabilities: { streaming: false, pushNotifications: false, stateTransitionHistory: false },
     defaultInputModes: ["application/json"],
     defaultOutputModes: ["application/json"],
     skills: SKILLS,
-    extensions: [
-      {
-        uri: "https://x402.org/schemes/exact",
-        description:
-          "Accepts exact-scheme x402 style payments: a quote names the asset, amount and payTo address, and the buyer pays with a plain ERC-20 transfer carrying the hackathon attribution tag.",
-        required: false,
-      },
-    ],
-    x402Support: true,
+    extensions: [],
+    x402Support: false,
     payment: {
       network: caip2(cfg.network.chainId),
       asset: cfg.network.usdt.address,
       payTo: cfg.agentAddress,
-      scheme: "exact",
+      scheme: "tagged-erc20-transfer",
     },
     attribution: { tag: cfg.attributionTag, standard: "ERC-8021" },
   };
@@ -134,7 +127,7 @@ export function buildAgentCard(cfg: AppConfig): AgentCard {
 
 export function buildErc8004Registration(cfg: AppConfig, agentId?: number): Erc8004Registration {
   const base = cfg.publicUrl;
-  const registry = agentId !== undefined ? CELO_MAINNET.erc8004.identityRegistry : undefined;
+  const registry = agentId !== undefined ? cfg.network.erc8004.identityRegistry : undefined;
   return {
     type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
     name: cfg.agentName,
@@ -145,12 +138,12 @@ export function buildErc8004Registration(cfg: AppConfig, agentId?: number): Erc8
       { name: "web", endpoint: base },
       { name: "A2A", endpoint: `${base}/.well-known/agent-card.json`, version: "0.3.0" },
     ],
-    x402Support: true,
+    x402Support: false,
     active: true,
     supportedTrust: ["reputation"],
     registrations:
       agentId !== undefined && registry
-        ? [{ agentId, agentRegistry: `${caip2(CELO_MAINNET.chainId)}:${registry}` }]
+        ? [{ agentId, agentRegistry: `${caip2(cfg.network.chainId)}:${registry}` }]
         : [],
     attribution: { tag: cfg.attributionTag },
     network: { chainId: cfg.network.chainId, name: cfg.network.label },

@@ -117,9 +117,9 @@ describe("seller quote", () => {
 
   test("indicative rates follow the observed corridor price", async () => {
     const q = await quote(mainnetCfg, "1");
-    // 1 USD₮ → 1.843902 IDRX at 6 decimals, minus 25 bps
+    // 1 USD₮ → 18,439.02 IDRX at 2 decimals, minus 25 bps
     assert.equal(q.fx.source, "indicative-table");
-    assert.match(q.fx.effective_rate, /1 USD₮ = 1\.843902/);
+    assert.match(q.fx.effective_rate, /1 USD₮ = 18,439\.02/);
     assert.equal(q.payout.amount_raw, String(1_843_902 - 4609));
   });
 

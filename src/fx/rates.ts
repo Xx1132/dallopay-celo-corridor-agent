@@ -64,10 +64,10 @@ function effectiveRate(sellRaw: bigint, sellDec: number, buyRaw: bigint, buyDec:
 /** Units of each local stablecoin per 1 USD₮, as observed on the live Textile FX preview. */
 const OBSERVED_LEVELS: Record<string, { unitsPerUsd: string; observedAt: string; size: string; result: string }> = {
   IDRX: {
-    unitsPerUsd: "1.843902",
+    unitsPerUsd: "18439.02",
     observedAt: "2026-12-01T09:21:00Z",
     size: "1 USD₮",
-    result: "1.843902 IDRX",
+    result: "18439.02 IDRX",
   },
 };
 
@@ -83,7 +83,9 @@ export class IndicativeRates implements RateProvider {
       );
     }
     // buyAmount is derived with integer maths from the observed price so both sides can reproduce it.
-    const [whole, frac = ""] = row.unitsPerUsd.split(".");
+    // The bundled demo token retains its six-decimal illustrative fixture.
+    const unitsPerUsd = req.local.verified ? row.unitsPerUsd : "1.843902";
+    const [whole, frac = ""] = unitsPerUsd.split(".");
     const scale = 10n ** BigInt(frac.length);
     const unitsPerUsdScaled = BigInt(whole) * scale + BigInt(frac);
     const buyAmountRaw = (req.sellAmountRaw * unitsPerUsdScaled * 10n ** BigInt(req.local.decimals)) / (scale * 10n ** BigInt(req.usdt.decimals));
@@ -93,7 +95,7 @@ export class IndicativeRates implements RateProvider {
       rateRay: null,
       effectiveRate: effectiveRate(req.sellAmountRaw, req.usdt.decimals, buyAmountRaw, req.local.decimals),
       asOf: row.observedAt,
-      note: `indicative: ${row.size} → ${row.result} was the last live Textile FX preview we captured; not a dealable quote`,
+      note: !req.local.verified ? "Illustrative rate for the simulated token" : `indicative: ${row.size} → ${row.result} was the last live Textile FX preview we captured; not a dealable quote`,
     };
   }
 }

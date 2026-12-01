@@ -1,4 +1,6 @@
 import { decodeErc20Transfer, type ChainReader } from "./chain.js";
+import { walletPayment } from "./walletPayment.js";
+import { hasTransfer } from "./transferEvidence.js";
 import { formatAmount } from "./money.js";
 import { isExpired, verifyQuoteTerms, type Quote } from "./quote.js";
 import { verifyAttribution, type TagVerification } from "./tag.js";
@@ -30,9 +32,11 @@ export type VerifyCode =
   | "QUOTE_ALREADY_SETTLED"
   | "TX_ALREADY_USED"
   | "TX_NOT_FOUND"
+  | "QUOTE_PAYMENT_MISMATCH"
   | "TX_PENDING"
   | "TX_REVERTED"
   | "TOKEN_MISMATCH"
+  | "TRANSFER_EVENT_MISMATCH"
   | "NOT_A_TRANSFER"
   | "RECIPIENT_MISMATCH"
   | "AMOUNT_MISMATCH"
@@ -162,6 +166,11 @@ export async function verifyPayment(opts: VerifyOptions): Promise<PaymentVerific
   }
   checks.push(`ERC-8021 suffix carries ${quote.attribution_tag} (decoder + SDK agree)`);
 
+  if (chain.kind === "rpc" && (quote.chain.simulated || chain.chainId !== quote.chain.chain_id ||
+      tx.input.toLowerCase() !== walletPayment(quote).data.toLowerCase())) {
+    return fail("QUOTE_PAYMENT_MISMATCH", "Payment must carry the terms hash of this live quote on its own network");
+  }
+
   const head = await chain.getBlockNumber();
   const confirmations = head - BigInt(receipt.blockNumber) + 1n;
   if (confirmations < BigInt(opts.minConfirmations)) {
@@ -172,10 +181,24 @@ export async function verifyPayment(opts: VerifyOptions): Promise<PaymentVerific
   }
   checks.push(`${confirmations} confirmation(s)`);
 
-  if (isExpired(quote, opts.now ?? Date.now())) {
-    return fail("QUOTE_EXPIRED", `quote expired at ${quote.expires_at}; a payment verified after expiry needs a fresh quote`);
+  if (!hasTransfer(receipt.logs, quote.payment.token.address, tx.from, quote.payment.deposit_address, expected)) {
+    return fail("TRANSFER_EVENT_MISMATCH", "The token did not emit a matching Transfer event");
   }
-  checks.push(`verified inside the quote window (expires ${quote.expires_at})`);
+  checks.push("token Transfer event confirms the deposit");
+  let paymentTime = opts.now ?? Date.now();
+  if (chain.kind === "rpc") {
+    const blockTime = await chain.getBlockTimestamp?.(BigInt(receipt.blockNumber));
+    if (blockTime === undefined) return fail("TX_PENDING", "Waiting for the payment block timestamp");
+    // Celo timestamps have second precision. A payment in the creation second is valid.
+    if (blockTime < Math.floor(Date.parse(quote.created_at) / 1000) * 1000) {
+      return fail("QUOTE_PAYMENT_MISMATCH", "The payment predates this quote");
+    }
+    paymentTime = blockTime;
+  }
+  if (isExpired(quote, paymentTime)) {
+    return fail("QUOTE_EXPIRED", `quote expired at ${quote.expires_at}`);
+  }
+  checks.push(`payment inside the quote window (expires ${quote.expires_at})`);
 
   return {
     ok: true,

@@ -37,6 +37,8 @@ const chain = viemChain(cfg.network);
 const publicClient = createPublicClient({ chain, transport: http(cfg.network.rpcUrl) });
 const wallet = createWalletClient({ account, chain, transport: http(cfg.network.rpcUrl), dataSuffix: attributionSuffix(cfg.attributionTag) });
 
+if (await publicClient.getChainId() !== cfg.network.chainId) throw new Error("RPC chain does not match NETWORK");
+if (yes && cfg.registryAddress) throw new Error("REGISTRY_ADDRESS already configured; verify the existing deployment");
 const balance = await publicClient.getBalance({ address: account.address });
 console.log(`network     ${cfg.network.label} (${cfg.network.chainId})`);
 console.log(`deployer    ${account.address}`);
@@ -59,6 +61,7 @@ const hash = await wallet.deployContract({
 });
 console.log(`\ndeploy tx   ${hash}`);
 const receipt = await publicClient.waitForTransactionReceipt({ hash });
+if (receipt.status !== "success" || !receipt.contractAddress) throw new Error(`Deployment failed: ${hash}`);
 console.log(`registry    ${receipt.contractAddress}`);
 console.log(`status      ${receipt.status}`);
 console.log(`\nAdd to .env:\nREGISTRY_ADDRESS=${receipt.contractAddress}`);

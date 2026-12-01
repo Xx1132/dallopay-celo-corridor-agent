@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { AppConfig } from "./config.js";
-import { decodeErc20Transfer, type ChainClient, type SimChain } from "./chain.js";
+import { ChainWriteError, decodeErc20Transfer, type ChainClient, type SimChain } from "./chain.js";
+import { hasTransfer } from "./transferEvidence.js";
 import { formatAmount } from "./money.js";
 import { isExpired, type Quote } from "./quote.js";
 import { receiptHash, type CorridorReceipt } from "./receipt.js";
@@ -45,6 +46,7 @@ const HTTP: Record<string, number> = {
   QUOTE_EXPIRED: 410,
   TX_NOT_FOUND: 404,
   TX_PENDING: 409,
+  QUOTE_PAYMENT_MISMATCH: 422,
   TX_REVERTED: 409,
   INSUFFICIENT_CONFIRMATIONS: 409,
   TOKEN_MISMATCH: 422,
@@ -52,6 +54,7 @@ const HTTP: Record<string, number> = {
   AMOUNT_MISMATCH: 422,
   PAYER_MISMATCH: 422,
   NOT_A_TRANSFER: 422,
+  TRANSFER_EVENT_MISMATCH: 422,
   MISSING_ATTRIBUTION_TAG: 422,
   WRONG_ATTRIBUTION_TAG: 422,
   SWAP_FAILED: 502,
@@ -139,12 +142,17 @@ export async function settleQuotePayment(ctx: SettlementContext, input: SettleIn
   });
 
   if (!verification.ok) {
+    if (["TX_PENDING", "TX_NOT_FOUND", "INSUFFICIENT_CONFIRMATIONS"].includes(verification.code) && ctx.chain.kind === "rpc") {
+      throw new SettlementError(verification.code, verification.detail, HTTP[verification.code]);
+    }
     throw reject(ctx, settlement, verification);
   }
 
   // Consume the payment hash before any value moves: a replay now fails on TX_ALREADY_USED even if
   // two requests are in flight at the same time.
-  ctx.store.markPaymentTxUsed(input.txHash);
+  if (ctx.store.isPaymentTxUsed(input.txHash)) throw new SettlementError("TX_ALREADY_USED", "Payment already processed", 409, ctx.store.activeSettlement(quote.id) ?? undefined);
+  const existing = ctx.store.activeSettlement(quote.id);
+  if (existing) throw new SettlementError("QUOTE_ALREADY_SETTLED", "A payment has already been accepted for this quote", 409, existing);
 
   const observed = verification.observed!;
   settlement.verification = {
@@ -165,10 +173,11 @@ export async function settleQuotePayment(ctx: SettlementContext, input: SettleIn
       at
     )
   );
-  ctx.store.saveSettlement(settlement);
+  ctx.store.claimPayment(input.txHash, settlement);
 
   const grossRaw = BigInt(quote.payout.amount_raw) + BigInt(quote.fx.fee_amount_raw);
   let swapOutcome;
+  let broadcastSwapHash: string | null = null;
   try {
     swapOutcome = await ctx.swap.execute({
       sellToken: { symbol: quote.payment.token.symbol, address: quote.payment.token.address, decimals: quote.payment.token.decimals, verified: true },
@@ -176,19 +185,26 @@ export async function settleQuotePayment(ctx: SettlementContext, input: SettleIn
       sellAmountRaw: BigInt(quote.payment.amount_raw),
       minBuyAmountRaw: grossRaw,
       agent: ctx.cfg.agentAddress,
+      onSwapBroadcast(hash) {
+        broadcastSwapHash = hash;
+        settlement.steps.push(step({ id: "swap", label: "FX conversion broadcast", status: "pending", tx_hash: hash, detail: "Awaiting the mined conversion" }, new Date(now()).toISOString()));
+        ctx.store.saveSettlement(settlement);
+      },
     });
   } catch (err) {
     const message = (err as Error).message;
     settlement.status = "rejected";
     settlement.updated_at = new Date(now()).toISOString();
     settlement.error = { code: "SWAP_FAILED", message };
+    settlement.steps = settlement.steps.filter(s => s.id !== "swap");
     settlement.steps.push(
-      step({ id: "swap", label: "FX conversion failed", status: "failed", tx_hash: null, detail: message }, settlement.updated_at)
+      step({ id: "swap", label: "FX conversion requires review", status: "failed", tx_hash: broadcastSwapHash, detail: message }, settlement.updated_at)
     );
     ctx.store.saveSettlement(settlement);
     throw new SettlementError("SWAP_FAILED", message, HTTP.SWAP_FAILED, settlement);
   }
 
+  settlement.steps = settlement.steps.filter(s => s.id !== "swap");
   settlement.steps.push(
     step(
       {
@@ -196,7 +212,7 @@ export async function settleQuotePayment(ctx: SettlementContext, input: SettleIn
         label: swapOutcome.simulated ? "FX conversion (simulated corridor)" : "FX conversion on Textile FX",
         status: "done",
         tx_hash: swapOutcome.txHash,
-        detail: `${quote.fx.effective_rate} · gross ${formatAmount(grossRaw, quote.payout.token.decimals)} ${quote.payout.token.symbol} · ${swapOutcome.source}${swapOutcome.tagVerified ? " · tag verified" : ""}`,
+        detail: `${quote.fx.effective_rate} · gross ${formatAmount(grossRaw, quote.payout.token.decimals)} ${quote.payout.token.symbol} · ${swapOutcome.source}${swapOutcome.tagVerified ? " · tag verified" : ""} · ${swapOutcome.note}`,
       },
       new Date(now()).toISOString()
     )
@@ -233,7 +249,7 @@ export async function settleQuotePayment(ctx: SettlementContext, input: SettleIn
     settlement.updated_at = new Date(now()).toISOString();
     settlement.error = { code: "PAYOUT_FAILED", message };
     settlement.steps.push(
-      step({ id: "payout", label: "Payout failed", status: "failed", tx_hash: null, detail: message }, settlement.updated_at)
+      step({ id: "payout", label: "Payout requires review", status: "failed", tx_hash: err instanceof ChainWriteError ? err.txHash ?? null : null, detail: message }, settlement.updated_at)
     );
     ctx.store.saveSettlement(settlement);
     throw new SettlementError("PAYOUT_FAILED", message, HTTP.PAYOUT_FAILED, settlement);
@@ -243,7 +259,10 @@ export async function settleQuotePayment(ctx: SettlementContext, input: SettleIn
   const payoutTx = await ctx.chain.getTransaction(payoutHash);
   const payoutTransfer = payoutTx ? decodeErc20Transfer(payoutTx.input) : null;
   const payoutTag = payoutTx ? verifyAttribution(payoutTx.input, quote.attribution_tag) : null;
+  const payoutReceipt = await ctx.chain.getTransactionReceipt(payoutHash);
   const payoutOk =
+    payoutReceipt?.status === "success" &&
+    hasTransfer(payoutReceipt.logs, quote.payout.token.address, ctx.cfg.agentAddress, quote.payout.to, payoutAmount) &&
     payoutTransfer !== null &&
     payoutTx !== null &&
     payoutTransfer.to.toLowerCase() === quote.payout.to.toLowerCase() &&
@@ -288,6 +307,8 @@ export async function settleQuotePayment(ctx: SettlementContext, input: SettleIn
     swapOutcome.txHash,
     swapOutcome.simulated,
     swapOutcome.source,
+    swapOutcome.tagVerified,
+    swapOutcome.buyAmountRaw,
     payoutHash
   );
   const hash = receiptHash(receipt);
@@ -342,7 +363,7 @@ export async function settleQuotePayment(ctx: SettlementContext, input: SettleIn
   } catch (err) {
     settlement.anchor = {
       registry: (ctx.sim?.registryAddress ?? ctx.cfg.registryAddress ?? "").toString(),
-      tx_hash: null,
+      tx_hash: err instanceof ChainWriteError ? err.txHash ?? null : null,
       anchored: false,
       code: quote.attribution_tag,
       tag_verified: null,
@@ -353,7 +374,7 @@ export async function settleQuotePayment(ctx: SettlementContext, input: SettleIn
           id: "anchor",
           label: "Receipt not anchored",
           status: "failed",
-          tx_hash: null,
+          tx_hash: settlement.anchor.tx_hash,
           detail: (err as Error).message,
         },
         new Date(now()).toISOString()
@@ -378,6 +399,8 @@ function buildReceipt(
   swapTx: string | null,
   swapSimulated: boolean,
   swapSource: string,
+  swapTagVerified: boolean | null,
+  actualBuyAmount: bigint,
   payoutHash: string
 ): CorridorReceipt {
   return {
@@ -415,10 +438,11 @@ function buildReceipt(
       fee_bps: quote.fx.fee_bps,
       fee_amount_raw: quote.fx.fee_amount_raw,
       net_amount_raw: quote.payout.amount_raw,
+      received_amount_raw: actualBuyAmount.toString(),
       executed: true,
       simulated: swapSimulated,
       tx_hash: swapTx,
-      tag_verified: true,
+      tag_verified: swapTagVerified,
     },
     payout: {
       token: { symbol: quote.payout.token.symbol, address: quote.payout.token.address, decimals: quote.payout.token.decimals },
@@ -431,7 +455,7 @@ function buildReceipt(
     },
     attribution: {
       tag: quote.attribution_tag,
-      verified_in: { payment: true, swap: true, payout: true },
+      verified_in: { payment: true, swap: swapTagVerified, payout: true },
     },
     created_at: new Date().toISOString(),
   };
