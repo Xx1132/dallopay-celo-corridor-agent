@@ -1,7 +1,8 @@
-import type { Address, TokenRef } from "../networks.js";
-import type { SimChain } from "../chain.js";
+import { CELO_MAINNET, type Address, type TokenRef } from "../networks.js";
+import type { ChainTxReceipt, SimChain } from "../chain.js";
 import { verifyAttribution } from "../tag.js";
-import type { TextileClient } from "./textile.js";
+import { netTransfers } from "../transferEvidence.js";
+import type { TextileClient, TextileFirmQuote } from "./textile.js";
 import { signTakerControl, type TypedDataSigner } from "./proof.js";
 
 /**
@@ -12,7 +13,7 @@ import { signTakerControl, type TypedDataSigner } from "./proof.js";
  * anchor) is exercised for real against a deterministic ledger.
  *
  * `TextileSwap` is the live path: firm quote → approve (only if short) → send `transactions.swap` →
- * submit the hash with the RFQ claim token → poll until settled → read the actual received balance.
+ * submit the hash with the RFQ claim token → verify both transfers in the mined receipt.
  * It is written against the documented v2 API and is **not exercised** in this build: a firm quote
  * locks maker inventory for a taker wallet that must hold the sell token, and this repository ships
  * with no funded Celo mainnet wallet. README lists it under "Not verified".
@@ -25,6 +26,7 @@ export interface SwapRequest {
   /** Minimum local amount the quote promised (gross, before DalloPay's fee). */
   minBuyAmountRaw: bigint;
   agent: Address;
+  onSwapBroadcast?: (hash: string) => void;
 }
 
 export interface SwapOutcome {
@@ -79,15 +81,36 @@ export interface SwapChainPort {
   allowance(token: Address, owner: Address, spender: Address): Promise<bigint>;
   sendCalldata(args: { to: Address; data: `0x${string}`; value?: bigint }): Promise<{ hash: `0x${string}` }>;
   balanceOf(token: Address, owner: Address): Promise<bigint>;
+  getTransactionReceipt(hash: string): Promise<ChainTxReceipt | null>;
   getTransactionInput(hash: string): Promise<`0x${string}` | null>;
   waitForReceipt(hash: string): Promise<{ status: "success" | "reverted" }>;
 }
 
 export interface TextileSwapOptions {
   allowLive: boolean;
-  pollMs?: number;
-  timeoutMs?: number;
   now?: () => number;
+}
+
+/** Validate the signed-wallet spend envelope against the local Celo configuration. */
+export function validateFirmQuote(offer: TextileFirmQuote, chainId: number, taker: Address, sellCap: bigint, minBuy: bigint, now: number): void {
+  const { quote, transactions } = offer;
+  const swap = transactions.swap;
+  const reactor = CELO_MAINNET.textile.reactor!.toLowerCase();
+  if (chainId !== CELO_MAINNET.chainId || swap.chainId !== chainId ||
+      quote.reactor?.toLowerCase() !== reactor || swap.to?.toLowerCase() !== reactor ||
+      quote.taker?.toLowerCase() !== taker.toLowerCase()) {
+    throw new Error("Firm quote does not match the Celo reactor, taker, or chain");
+  }
+  if (offer.status !== "quoted" || typeof quote.takerPays !== "bigint" || quote.takerPays <= 0n ||
+      quote.takerPays > sellCap || quote.sellAmount !== sellCap || typeof quote.buyAmount !== "bigint" ||
+      quote.buyAmount <= 0n || quote.buyAmount < minBuy) {
+    throw new Error("Firm quote is outside the accepted token amounts");
+  }
+  if (!/^0x([0-9a-f]{2}){4,}$/i.test(swap.data) || BigInt(swap.value) !== 0n) {
+    throw new Error("Malformed swap data or unexpected CELO value");
+  }
+  const expiresAt = Date.parse(quote.expiresAt);
+  if (!Number.isFinite(expiresAt) || expiresAt <= now) throw new Error("The firm quote has expired");
 }
 
 export class TextileSwap implements SwapExecutor {
@@ -114,18 +137,10 @@ export class TextileSwap implements SwapExecutor {
       makeProof: () => signTakerControl(this.signer, this.port.chainId),
     });
 
-    const expiresAt = Date.parse(quote.quote.expiresAt);
-    if (!Number.isFinite(expiresAt) || expiresAt <= now()) {
-      throw new Error(`Textile FX quote already expired at ${quote.quote.expiresAt}`);
-    }
-    if (quote.quote.buyAmount < req.minBuyAmountRaw) {
-      throw new Error(
-        `Textile FX firm quote would deliver ${quote.quote.buyAmount}, below the quoted ${req.minBuyAmountRaw}`
-      );
-    }
+    const validate = () => validateFirmQuote(quote, this.port.chainId, this.port.signerAddress, req.sellAmountRaw, req.minBuyAmountRaw, now());
+    validate();
     const need = quote.quote.takerPays;
-    const spender = (quote.transactions.swap.to ?? "") as Address;
-    if (!spender) throw new Error("Textile FX quote has no swap target");
+    const spender = CELO_MAINNET.textile.reactor!;
 
     // Approve only what is missing. USDT-style tokens require resetting a non-zero allowance to 0
     // before setting a new value, so a partial leftover is cleared first.
@@ -137,39 +152,39 @@ export class TextileSwap implements SwapExecutor {
       await this.sendApprove(req.sellToken.address, spender, need);
     }
 
+    validate();
     const { hash } = await this.port.sendCalldata({
-      to: quote.transactions.swap.to as Address,
+      to: spender,
       data: quote.transactions.swap.data as `0x${string}`,
       value: BigInt(quote.transactions.swap.value || "0"),
     });
 
-    await this.client.submit(quote.rfqId, quote.claimToken, hash);
-    const deadline = now() + (this.opts.timeoutMs ?? 120_000);
-    let settled = false;
-    while (now() < deadline) {
-      const status = (await this.client.status(quote.rfqId, quote.claimToken)) as any;
-      const st = status?.data?.status ?? status?.status;
-      if (st === "settled" || st === "filled") {
-        settled = true;
-        break;
-      }
-      if (st === "failed" || st === "expired" || st === "cancelled") {
-        throw new Error(`Textile FX RFQ ${quote.rfqId} ended as ${st}`);
-      }
-      await new Promise((r) => setTimeout(r, this.opts.pollMs ?? 3_000));
+    req.onSwapBroadcast?.(hash);
+    // Preserve mined evidence even when the RFQ reporting endpoint is temporarily unavailable.
+    let reported = true;
+    try {
+      await this.client.submit(quote.rfqId, quote.claimToken, hash);
+    } catch {
+      reported = false;
     }
-    const receipt = await this.port.waitForReceipt(hash);
-    if (receipt.status !== "success") throw new Error(`swap transaction ${hash} reverted`);
+    await this.port.waitForReceipt(hash);
+    const receipt = await this.port.getTransactionReceipt(hash);
+    if (!receipt || receipt.status !== "success") throw new Error(`No successful receipt for swap ${hash}`);
+    const received = netTransfers(receipt.logs, req.buyToken.address, req.agent);
+    const spent = -netTransfers(receipt.logs, req.sellToken.address, req.agent);
+    if (received < req.minBuyAmountRaw || spent !== need) {
+      throw new Error(`Observed token settlement differs from the accepted terms in ${hash}`);
+    }
 
     const input = await this.port.getTransactionInput(hash);
     const tag = verifyAttribution(input, "celo_544ef6831a4a");
     return {
       txHash: hash,
-      buyAmountRaw: quote.quote.buyAmount,
+      buyAmountRaw: received,
       source: `textile-rfq:${quote.rfqId}`,
       simulated: false,
       tagVerified: tag.ok,
-      note: settled ? "Textile FX RFQ settled" : "swap confirmed; RFQ status poll timed out after confirmation",
+      note: reported ? "Swap transfers verified in the receipt; hash reported to Textile" : "Swap transfers verified in the receipt; reporting to Textile needs retry",
     };
   }
 

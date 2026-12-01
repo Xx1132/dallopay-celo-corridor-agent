@@ -53,6 +53,7 @@ export interface CorridorReceipt {
     buy_token: string;
     rate_ray: string;
     gross_amount_raw: string;
+    received_amount_raw?: string;
     fee_bps: number;
     fee_amount_raw: string;
     net_amount_raw: string;

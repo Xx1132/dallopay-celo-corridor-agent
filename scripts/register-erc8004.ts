@@ -60,6 +60,11 @@ console.log(`owner       ${account.address}`);
 console.log(`agentURI    ${uri.length} bytes (data: URI built from buildErc8004Registration)`);
 console.log(`services    ${registration.services.map((s) => `${s.name}:${s.endpoint}`).join(", ")}`);
 
+if (await publicClient.getChainId() !== cfg.network.chainId) throw new Error("RPC chain does not match NETWORK");
+if (yes && !cfg.network.isTestnet && (!cfg.publicUrl.startsWith("https://") || ["localhost","127.0.0.1"].includes(new URL(cfg.publicUrl).hostname))) {
+  throw new Error("Set PUBLIC_URL to the public HTTPS endpoint for the agent before minting its registration");
+}
+if (yes && process.env.AGENT_ID?.trim()) throw new Error("AGENT_ID already configured; verify the existing registration");
 const code = await publicClient.getCode({ address: registry });
 if (!code || code === "0x") {
   console.error(`no contract code at ${registry} on ${cfg.network.label} — check the address in src/networks.ts`);
@@ -76,12 +81,13 @@ const hash = await wallet.writeContract({ address: registry, abi: IDENTITY_REGIS
 console.log(`\nregister tx ${hash}`);
 const receipt = await publicClient.waitForTransactionReceipt({ hash });
 
+if (receipt.status !== "success") throw new Error(`Registration reverted: ${hash}`);
 const expectedTopic = keccak256(toHex("Registered(uint256,string,address)"));
 let agentId: bigint | null = null;
 for (const log of receipt.logs) {
-  if (log.topics[0] !== expectedTopic) continue;
+  if (log.address.toLowerCase() !== registry.toLowerCase() || log.topics[0] !== expectedTopic) continue;
   const decoded = decodeEventLog({ abi: IDENTITY_REGISTRY_ABI, data: log.data, topics: log.topics });
-  if (decoded.eventName === "Registered") agentId = decoded.args.agentId as bigint;
+  if (decoded.eventName === "Registered" && decoded.args.owner.toLowerCase() === account.address.toLowerCase()) agentId = decoded.args.agentId as bigint;
 }
 console.log(`status      ${receipt.status}`);
 if (agentId !== null) {
@@ -89,5 +95,5 @@ if (agentId !== null) {
   console.log(`\nAdd to .env:\nAGENT_ID=${agentId}`);
   console.log(`Then check https://8004scan.io for the identity and set the wallet in the Loops House entry.`);
 } else {
-  console.log("Registered event not found in the receipt; read the agent id from the explorer or 8004scan.");
+  throw new Error(`No matching Registered event in ${hash}. Reconcile this receipt before retrying.`);
 }

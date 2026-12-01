@@ -59,6 +59,7 @@ export interface ChainReader {
   getTransaction(hash: string): Promise<ChainTx | null>;
   getTransactionReceipt(hash: string): Promise<ChainTxReceipt | null>;
   getBlockNumber(): Promise<bigint>;
+  getBlockTimestamp?(blockNumber: bigint): Promise<number>;
   balanceOf(token: Address, owner: Address): Promise<bigint>;
   readTokenMeta(token: Address): Promise<{ symbol: string; decimals: number } | null>;
 }
@@ -80,7 +81,7 @@ export interface ChainWriter {
 }
 
 export class ChainWriteError extends Error {
-  constructor(message: string, readonly code: string) {
+  constructor(message: string, readonly code: string, readonly txHash?: `0x${string}`) {
     super(message);
     this.name = "ChainWriteError";
   }
@@ -377,7 +378,7 @@ export class RpcChain implements ChainReader, ChainWriter {
   readonly chainId: number;
   readonly signerAddress: Address;
 
-  private readonly publicClient;
+  readonly publicClient;
   private readonly walletClient;
   private readonly registryAddress: Address;
 
@@ -426,6 +427,11 @@ export class RpcChain implements ChainReader, ChainWriter {
     }
   }
 
+  async getBlockTimestamp(blockNumber: bigint): Promise<number> {
+    const block = await this.publicClient.getBlock({ blockNumber });
+    return Number(block.timestamp) * 1000;
+  }
+
   async getBlockNumber(): Promise<bigint> {
     return this.publicClient.getBlockNumber();
   }
@@ -464,6 +470,7 @@ export class RpcChain implements ChainReader, ChainWriter {
       functionName: "transfer",
       args: [args.to, args.amount],
     });
+    await this.confirmWrite(hash, "Payout");
     return { hash };
   }
 
@@ -483,7 +490,18 @@ export class RpcChain implements ChainReader, ChainWriter {
         args.flowId,
       ],
     });
+    await this.confirmWrite(hash, "Receipt anchor");
     return { hash };
+  }
+
+  private async confirmWrite(hash: `0x${string}`, label: string): Promise<void> {
+    let receipt;
+    try {
+      receipt = await this.waitForReceipt(hash);
+    } catch {
+      throw new ChainWriteError(`${label} submitted as ${hash}; confirmation pending. Reconcile this hash before retrying.`, "CONFIRMATION_UNKNOWN", hash);
+    }
+    if (receipt.status !== "success") throw new ChainWriteError(`${label} ${hash} reverted`, "TX_REVERTED", hash);
   }
 
   /** Read-only helpers used by `npm run check`. */

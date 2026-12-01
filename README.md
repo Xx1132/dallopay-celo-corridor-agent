@@ -23,7 +23,7 @@ Built for **Celo · Agents Open for Business** (Track 1, Stablecoin Corridors).
    local token leaves, to which freelancer wallet, at which FX source and fee. The terms hash
    (`keccak256` over the canonical JSON) is returned with the quote.
 2. **Buyer pays.** The buyer agent sends a plain ERC-20 transfer to the quote's deposit address with
-   the ERC-8021 suffix appended. No API key, no session, no custom contract to call.
+   the ERC-8021 suffix appended. The live checkout inserts the quote's terms hash before the attribution suffix, so a deposit cannot be matched to another invoice.
 3. **Agent verifies.** Before anything moves, the agent checks the transaction on-chain: token
    address, deposit address, **exact** amount, bound payer, attribution suffix (parsed byte by byte
    *and* cross-checked against the official Celo SDK), confirmations, replay, quote window. Any
@@ -54,7 +54,7 @@ proven is marked and the reason is given.
 | ERC-8021 suffix format (`[codes][len][schema 0][marker]`), encode + independent decode + SDK cross-check | **Verified** | `npm run tag:proof` → `docs/tag-proof.json` (35-byte suffix at byte offset 68 of a real `transfer` call) |
 | Celo mainnet RPC reachable, USD₮ token, ERC-8004 registries have code | **Verified** live | `NETWORK=celo-mainnet npm run check` → 11/11, `docs/chain-check-celo-mainnet.json` (chainId 42220) |
 | Celo Sepolia RPC + USD₮ `0xd077A400…4fDb` are real ("USD₮", 6 decimals) | **Verified** live | `NETWORK=celo-sepolia npm run check` → `docs/chain-check-celo-sepolia.json` |
-| Textile FX has a live USD₮→IDRX corridor on Celo mainnet; 0.05 USD₮ previews at 0.092196 IDRX | **Verified** live | `docs/chain-check-celo-mainnet.json`, `docs/textile-preview.json`, `npm run fx:preview` |
+| Textile FX has a live USD₮→IDRX corridor on Celo mainnet; 0.05 USD₮ previews at 921.96 IDRX | **Verified** live | `docs/chain-check-celo-mainnet.json`, `docs/textile-preview.json`, `npm run fx:preview` |
 | Textile FX client (preview / firm request with `takerProof` / submit with `X-Rfq-Claim` / status) | **Verified** against a local stub that replays the documented API | `test/textile.test.ts` (8 tests) |
 | A2A agent card and ERC-8004 registration document | **Verified** (served and shape-tested) | `GET /.well-known/agent-card.json`, `GET /agent/registration.json`, `test/server.test.ts` |
 | Real Celo mainnet transaction (payment, swap, payout, anchor) | **Not verified — not run** | This build never spends funds. Needs a funded wallet, an external recipient and the user's approval (see "Run a real conversion"). |
@@ -129,7 +129,7 @@ Requires Node 20+ (Node 22 recommended — Hardhat's EDR warns on 20).
 npm install
 npm run demo          # full corridor on the simulated ledger, writes docs/demo-receipt.json
 npm start             # http://localhost:8787  (dashboard)  ·  /pay/:id (payment link)
-npm test              # 61 unit tests (node:test)
+npm test              # unit and HTTP regression tests (node:test)
 npm run contract:test # 10 Hardhat tests for ReceiptRegistry
 npm run typecheck && npm run build
 ```
@@ -216,10 +216,10 @@ curl -s -X POST localhost:8787/api/receipts/verify \
 ## Agent identity
 
 - **A2A agent card** — `GET /.well-known/agent-card.json` (protocol 0.3.0, three skills:
-  quote, verify payment, verify receipt).
+  quote, verify payment, verify receipt). `POST /a2a` accepts JSON-RPC `message/send` with one user data part containing `skill` and its arguments. For example, `{"skill":"quote_corridor_payout","amountUsd":"1","localToken":"IDRX"}` returns a quote. For `verify_payment`, supply `quoteId` and `txHash`. For `verify_receipt`, supply `receipt` and `hash`.
 - **ERC-8004 registration** — `GET /agent/registration.json`, type
   `https://eips.ethereum.org/EIPS/eip-8004#registration-v1`, services `web` + `A2A`, `x402Support:
-  true`, `supportedTrust: ["reputation"]`.
+  false`, `supportedTrust: ["reputation"]`.
 - **Register** — `AGENT_PRIVATE_KEY=0x… npm run erc8004:register -- --yes`. It embeds the
   registration file as a `data:` URI, mints the identity to that wallet, reads the `agentId` from the
   `Registered` event, and tells you to set `AGENT_ID` so the served file publishes
@@ -248,11 +248,10 @@ The pieces exist; what is missing is money and a person on the other side. In or
    `/v2/rfq/levels`), and that floor is $1 of notional — so the real conversion is 1 USD₮, not the
    0.05 USD₮ the demo uses. Buyers can pay the agent in any amount; the corridor conversion is what
    has the floor.
-4. **Deploy the registry** (`npm run deploy:registry -- --yes`), then set `CHAIN_MODE=rpc`.
-5. **Convert.** `NETWORK=celo-mainnet AGENT_PRIVATE_KEY=… npm run quote -- --usd=1` prints the firm
-   quote, its expiry and whether the tag is present in the swap calldata; `--execute` approves and
-   sends. The same path runs inside the settlement pipeline when `ALLOW_LIVE_MAINNET=1`.
-6. **Register the identity** and submit the hashes to the hackathon entry.
+4. **Register the agent first.** Configure the public HTTPS agent endpoint in `PUBLIC_URL`, the local signer, `NETWORK=celo-mainnet` and the event attribution tag. With `CHAIN_MODE=sim`, run `npm run erc8004:register` for the read-only preflight, then `npm run erc8004:register -- --yes` to mint. Retain the transaction and configure the confirmed `AGENT_ID`. Complete the organizer's wallet and attribution setup before tracked use.
+5. **Deploy the registry.** Run `npm run contract:compile`, then `npm run deploy:registry` to inspect the signer and gas balance. Run `npm run deploy:registry -- --yes` once and save the confirmed `REGISTRY_ADDRESS`. Keep private keys in the operator's local environment.
+6. **Pay the invoice.** Start a single server using a persistent live data directory, `CHAIN_MODE=rpc`, `FX_SOURCE=textile-preview` and `ALLOW_LIVE_MAINNET=1`. Use a separate buyer wallet funded with at least 1 USD₮ and gas. Create a quote and open its payment link in a Celo-compatible browser wallet. Check the exact USD₮, mainnet, agent deposit and external payout wallet before approving. The buyer's key stays in the wallet. The server requests a firm FX quote after verifying the deposit. A changed price can still prevent settlement; an accepted deposit requires reconciliation in that case.
+7. **Keep the evidence.** Reopening the payment link in the same browser recovers the submitted hash. Another browser can paste the original hash under “Already sent the payment?” Check the settlement's swap, payout and anchor hashes and the independent recipient's payout on the explorer before using them in the Loops House entry. A wallet UI or a simulated receipt alone does not demonstrate a mainnet payout.
 
 ---
 

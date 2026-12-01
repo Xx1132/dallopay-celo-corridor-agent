@@ -89,7 +89,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     feeBps: Number(process.env.FEE_BPS ?? 25),
     quoteTtlSeconds: Number(process.env.QUOTE_TTL_SECONDS ?? 900),
     minConfirmations: Number(process.env.MIN_CONFIRMATIONS ?? (chainMode === "sim" ? 1 : 2)),
-    dataDir: process.env.DATA_DIR?.trim() || "data",
+    dataDir: process.env.DATA_DIR?.trim() || (chainMode === "rpc" ? `data/${network.key}-live` : "data"),
     textileApiBase: process.env.TEXTILE_API_BASE?.trim() || "https://api.textilecredit.com/v2",
     agentName: "DalloPay Corridor Agent",
     agentVersion: "0.1.0",

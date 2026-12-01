@@ -13,6 +13,7 @@
 import { createWalletClient, http, erc20Abi } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { loadConfig } from "../config.js";
+import { validateFirmQuote } from "../fx/swap.js";
 import { TextileClient } from "../fx/textile.js";
 import { signTakerControl } from "../fx/proof.js";
 import { viemChain } from "../chain.js";
@@ -85,6 +86,9 @@ if (!flag("execute")) {
   process.exit(0);
 }
 
+const validate = () => validateFirmQuote(quote, cfg.network.chainId, account.address, amountRaw, 1n, Date.now());
+if (await publicClient.getChainId() !== cfg.network.chainId) throw new Error("RPC network mismatch");
+validate();
 const wallet = createWalletClient({
   account,
   chain: viemChain(cfg.network),
@@ -94,7 +98,7 @@ const wallet = createWalletClient({
 if (allowance < quote.quote.takerPays) {
   if (allowance > 0n) {
     const reset = await wallet.writeContract({ address: cfg.network.usdt.address, abi: erc20Abi, functionName: "approve", args: [cfg.network.textile.reactor!, 0n] });
-    await publicClient.waitForTransactionReceipt({ hash: reset });
+    if ((await publicClient.waitForTransactionReceipt({ hash: reset })).status !== "success") throw new Error(`Allowance reset reverted: ${reset}`);
   }
   const approve = await wallet.writeContract({
     address: cfg.network.usdt.address,
@@ -102,15 +106,18 @@ if (allowance < quote.quote.takerPays) {
     functionName: "approve",
     args: [cfg.network.textile.reactor!, quote.quote.takerPays],
   });
-  await publicClient.waitForTransactionReceipt({ hash: approve });
+  if ((await publicClient.waitForTransactionReceipt({ hash: approve })).status !== "success") throw new Error(`Approval reverted: ${approve}`);
   console.log(`approve     ${approve}`);
 }
+validate();
 const swapHash = await wallet.sendTransaction({
   to: quote.transactions.swap.to as `0x${string}`,
   data: quote.transactions.swap.data as `0x${string}`,
   value: BigInt(quote.transactions.swap.value || "0"),
-  chain: null,
+  chain: viemChain(cfg.network),
 });
 console.log(`swap        ${swapHash}`);
 await client.submit(quote.rfqId, quote.claimToken, swapHash);
-console.log(`submitted to Textile FX; poll status with the claim token in the response above.`);
+const receipt = await publicClient.waitForTransactionReceipt({ hash: swapHash });
+console.log(`Mined in block ${receipt.blockNumber}: ${receipt.status}`);
+if (receipt.status !== "success") process.exitCode = 1;

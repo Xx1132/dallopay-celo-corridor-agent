@@ -45,7 +45,7 @@ before(async () => {
           data: {
             chainId: 42220,
             pairs: [
-              { sellToken: USDT.toLowerCase(), buyToken: IDRX.toLowerCase(), sellDecimals: 6, buyDecimals: 6, minSellAmount: "1000000", levels: [] },
+              { sellToken: USDT.toLowerCase(), buyToken: IDRX.toLowerCase(), sellDecimals: 6, buyDecimals: 2, minSellAmount: "1000000", levels: [] },
             ],
           },
         });
@@ -218,7 +218,7 @@ describe("Textile FX client", () => {
     assert.equal(quote.source, "textile-preview");
     assert.equal(quote.buyAmountRaw, 1_843_902n);
     assert.equal(quote.rateRay, "54222024814767813039955");
-    assert.match(quote.effectiveRate, /1 USD₮ = 1\.843902/);
+    assert.match(quote.effectiveRate, /1 USD₮ = 18,439\.02/);
   });
 
   test("a no_quote preview becomes a RateError", async () => {

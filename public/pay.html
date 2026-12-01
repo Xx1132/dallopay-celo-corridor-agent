@@ -49,7 +49,7 @@
         <div class="mark">D</div>
         <div class="brand">DalloPay <span>/ Corridor Agent</span></div>
         <div class="spacer"></div>
-        <span class="pill demo"><span class="dot"></span><span id="badge">Celo Testnet · Demo</span></span>
+        <span class="pill demo"><span class="dot"></span><span id="badge">Loading network…</span></span>
       </header>
 
       <div class="card" id="main">
@@ -65,68 +65,19 @@
           <dt>Quote</dt><dd><code id="quote-id">—</code></dd>
           <dt>Tag</dt><dd><code id="tag">—</code></dd>
         </dl>
-        <button id="pay">Pay with the demo buyer agent</button>
+        <button id="pay" disabled>Loading payment request…</button>
+        <details id="recovery" hidden style="margin-top:14px">
+          <summary>Already sent the payment?</summary>
+          <label for="hash">Payment transaction hash</label>
+          <input id="hash" placeholder="0x…" style="width:100%;padding:8px;margin-top:4px" />
+          <button class="secondary" id="check">Check this transaction</button>
+        </details>
         <button class="secondary" id="dashboard">Back to the agent dashboard</button>
         <div id="result"></div>
       </div>
-      <div class="foot" id="foot">A simulated ledger: nothing is broadcast and no funds move.</div>
+      <div class="foot" id="foot">Loading network details…</div>
     </div>
 
-    <script>
-      const id = location.pathname.split("/").pop();
-      const $ = (x) => document.getElementById(x);
-      const short = (h, n = 8) => (h && h.length > 2 * n + 2 ? `${h.slice(0, n + 2)}…${h.slice(-n)}` : h || "—");
-
-      async function load() {
-        const st = await (await fetch("/api/state")).json();
-        $("badge").textContent = st.badge;
-        $("tag").textContent = st.attributionTag;
-        $("foot").textContent = st.mode === "sim" ? "A simulated ledger: nothing is broadcast and no funds move." : "Live Celo RPC: this payment spends real funds.";
-        const res = await fetch(`/api/quotes/${id}`);
-        if (!res.ok) {
-          $("main").innerHTML = '<p class="eyebrow">404</p><div class="amount">Quote not found</div>';
-          return;
-        }
-        const { quote, settlement } = await res.json();
-        $("amount").innerHTML = `${quote.payment.amount_display} <small>${quote.payment.token.symbol}</small>`;
-        $("payout").textContent = `pays out ${quote.payout.amount_display} ${quote.payout.token.symbol} to ${quote.payout.freelancer_name}`;
-        $("freelancer").textContent = `${quote.payout.freelancer_name} · ${quote.payout.freelancer_country} · ${short(quote.payout.to, 6)}`;
-        $("deposit").textContent = quote.payment.deposit_address;
-        $("token").textContent = `${quote.payment.token.symbol} (${quote.payment.token.address})`;
-        $("rate").textContent = `${quote.fx.effective_rate} · ${quote.fx.source}`;
-        $("expires").textContent = new Date(quote.expires_at).toLocaleString();
-        $("quote-id").textContent = quote.id;
-        if (settlement) showSettlement(settlement);
-        else if (quote.status === "settled") $("result").innerHTML = '<div class="banner good">Already settled.</div>';
-      }
-
-      function showSettlement(s) {
-        if (s.status === "settled") {
-          $("result").innerHTML = `<div class="banner good">Settled · receipt <code>${short(s.receipt_hash, 10)}</code>${s.anchor && s.anchor.anchored ? " · anchored" : ""}</div>`;
-          $("pay").disabled = true;
-        } else if (s.status === "rejected") {
-          $("result").innerHTML = `<div class="banner bad">Rejected · ${s.error ? s.error.code : ""} ${s.error ? s.error.message : ""}</div>`;
-        }
-      }
-
-      $("pay").addEventListener("click", async () => {
-        $("pay").disabled = true;
-        $("pay").textContent = "Paying…";
-        try {
-          const res = await fetch(`/api/quotes/${id}/demo-pay`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-          const body = await res.json();
-          if (body.settlement) showSettlement(body.settlement);
-          if (!res.ok) {
-            $("result").innerHTML = `<div class="banner bad">Rejected · ${body.error ? body.error.code + ": " + body.error.message : res.status}</div>`;
-          }
-        } catch (e) {
-          $("result").innerHTML = `<div class="banner bad">${e.message}</div>`;
-        }
-        $("pay").textContent = "Pay with the demo buyer agent";
-      });
-
-      $("dashboard").addEventListener("click", () => { location.href = "/"; });
-      load();
-    </script>
+    <script type="module" src="/pay.js"></script>
   </body>
 </html>
