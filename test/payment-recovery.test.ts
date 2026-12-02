@@ -24,6 +24,30 @@ test("simultaneous reconciliation consumes one payment and reopens with its sett
   assert.equal(await ctx.chain.balanceOf(quote.payout.token.address, quote.payout.to), BigInt(quote.payout.amount_raw));
 });
 
+test("a broadcast payout hash is on disk before its confirmation returns", async () => {
+  const ctx = await testContext();
+  const quote = await createQuoteFor(ctx, { amountUsd: "1" });
+  const payment = await payQuoteAsDemoBuyer(ctx, quote);
+  // The process dies while waiting for the payout's confirmation: the transfer is on chain, the wait never returns.
+  const sim = ctx.sim!;
+  const send = sim.transferErc20.bind(sim);
+  let sent: string | null = null;
+  sim.transferErc20 = async args => {
+    sent = (await send(args)).hash;
+    return new Promise(() => {});
+  };
+  void settleQuotePayment(ctx, { quoteId: quote.id, txHash: payment.txHash });
+  for (let i = 0; i < 100 && !sent; i++) await new Promise(resolve => setTimeout(resolve, 5));
+  assert.ok(sent, "the payout was sent");
+  assert.equal(await ctx.chain.balanceOf(quote.payout.token.address, quote.payout.to), BigInt(quote.payout.amount_raw));
+
+  const reopened = new Store(ctx.cfg.dataDir).activeSettlement(quote.id)!;
+  assert.equal(reopened.status, "pending");
+  const payout = reopened.steps.find(step => step.id === "payout");
+  assert.equal(payout?.status, "pending");
+  assert.equal(payout?.tx_hash, sent);
+});
+
 test("unreadable settlement state stops startup before a new payment can be taken", async () => {
   const ctx = await testContext();
   writeFileSync(join(ctx.cfg.dataDir, "state.json"), "{}");
