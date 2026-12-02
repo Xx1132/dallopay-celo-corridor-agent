@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: dallopay-celo-corridor-demo
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run typecheck
+    startCommand: 'PUBLIC_URL="${PUBLIC_URL:-${RENDER_EXTERNAL_URL:?}}" DATA_DIR="$(mktemp -d)" npm start'
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NETWORK
+        value: celo-sepolia
+      - key: CHAIN_MODE
+        value: sim
+      - key: FX_SOURCE
+        value: indicative
+      - key: ALLOW_LIVE_MAINNET
+        value: "0"

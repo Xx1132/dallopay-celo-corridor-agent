@@ -139,6 +139,21 @@ install (npm/cli#4828). `postinstall` runs `scripts/ensure-edr.cjs` to fetch the
 needs; if `npm run contract:test` still reports a missing native binding, run
 `npm install --include=optional`.
 
+### Host the judge demo over HTTPS
+
+Use the [Render Blueprint dashboard](https://dashboard.render.com/blueprints) to select this repository
+and the branch containing `render.yaml`, then deploy the free web service. Render assigns the
+HTTPS origin and supplies it to the app for its agent card and payment links. On a custom domain,
+set `PUBLIC_URL` to that HTTPS origin. The first request after inactivity may take a minute.
+
+Open the assigned URL. Check that `/health` reports `mode: sim` and the agent card at
+`/.well-known/agent-card.json` advertises the same origin. Create a quote, open its payment link,
+run the demo payment and re-hash the receipt. The public demo uses an indicative exchange rate,
+requires no wallet key, and starts a new simulated ledger on each restart. Create fresh links
+after a restart. Use fictional recipient details in the public demo.
+
+[English Track 1 submission copy and outstanding evidence](docs/track-1-submission.md)
+
 ### Read-only checks against live Celo
 
 ```bash
