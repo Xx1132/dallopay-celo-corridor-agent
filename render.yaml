@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: dallopay-celo-corridor-demo
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build && cp -R public dist/
+    # The sim ledger is in memory. Start the quote store with the same lifetime.
+    startCommand: >-
+      DATA_DIR="$(mktemp -d)"
+      PUBLIC_URL="${PUBLIC_URL:-${RENDER_EXTERNAL_URL:?Render must provide a public origin}}"
+      CHAIN_MODE=sim NETWORK=celo-sepolia FX_SOURCE=indicative ALLOW_LIVE_MAINNET=0
+      node dist/src/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

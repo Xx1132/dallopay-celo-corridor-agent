@@ -10,6 +10,8 @@ receipt that arrives without it.
 
 Built for **Celo · Agents Open for Business** (Track 1, Stablecoin Corridors).
 
+[HTTPS deployment](docs/https.md) · [Track 1 submission copy and evidence](docs/submission-track-1.md)
+
 ![Settlement dashboard](docs/screenshots/02-settlement-receipt.png)
 
 ![Payment link](docs/screenshots/01-payment-link.png)
