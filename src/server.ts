@@ -381,7 +381,8 @@ if (isMain) {
   const ctx = await createContext();
   const app = createApp(ctx);
   const port = Number(process.env.PORT ?? 8787);
-  app.listen(port, () => {
-    console.log(`DalloPay Corridor Agent on http://localhost:${port} (${ctx.cfg.chainMode}, ${ctx.cfg.network.label})`);
-  });
+  const host = process.env.HOST?.trim();
+  const ready = () => console.log(`DalloPay Corridor Agent on port ${port} (${ctx.cfg.chainMode}, ${ctx.cfg.network.label})`);
+  if (host) app.listen(port, host, ready);
+  else app.listen(port, ready);
 }

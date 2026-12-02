@@ -25,6 +25,6 @@ The interactive demo uses a simulated ledger. It shows the complete invoice and 
 1. Add the verified public HTTPS demo link after checking the dashboard and agent card from a separate browser.
 2. Record the ERC-8004 agent ID and Celo mainnet registration transaction.
 3. Add a Celo explorer link for the tagged Textile FX conversion and a link for the IDRX payout to an independent recipient. Check the token, credited wallet, amount and attribution code. The sample name in the demo is fictional.
-4. With the recipient’s permission, identify the person or business and describe the actual job the payout completed. Include the invoice reference and verified receipt. Update the project description to reflect only completed steps.
+4. With the recipient’s permission, identify the person or business and describe the actual job the payout completed. Include the invoice reference and verified receipt. Update the project description to reflect only completed steps. Include the actual USD₮ paid, net IDRX credited, UTC time, agent wallet, registry address, and links for the deposit and anchor. Record the token approval separately if the swap required one.
 
 [Official Stablecoin Corridors requirements and deadline](https://www.loops.house/agents-open-for-business)
