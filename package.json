@@ -20,9 +20,10 @@
     "agent:metadata": "node --import tsx src/cli/agent-metadata.ts",
     "deploy:registry": "node --import tsx scripts/deploy.ts",
     "erc8004:register": "node --import tsx scripts/register-erc8004.ts",
+    "erc8004:set-uri": "node --import tsx scripts/set-agent-uri.ts",
     "contract:compile": "hardhat compile",
     "contract:test": "hardhat test",
-    "test": "node --import tsx --test test/*.test.ts",
+    "test": "node --import tsx --import ./test/setup.mjs --test test/*.test.ts",
     "screenshots": "node --import tsx scripts/screenshots.ts",
     "postinstall": "node scripts/ensure-edr.cjs"
   },

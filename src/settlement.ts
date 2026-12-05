@@ -183,7 +183,13 @@ export async function settleQuotePayment(ctx: SettlementContext, input: SettleIn
       sellToken: { symbol: quote.payment.token.symbol, address: quote.payment.token.address, decimals: quote.payment.token.decimals, verified: true },
       buyToken: { symbol: quote.payout.token.symbol, address: quote.payout.token.address, decimals: quote.payout.token.decimals, verified: true },
       sellAmountRaw: BigInt(quote.payment.amount_raw),
-      minBuyAmountRaw: grossRaw,
+      // The floor is the payout, not the gross preview: the firm quote at payment time can come in
+      // a few units under the preview taken when the quote was created. Requiring the full gross
+      // would leave the buyer's USD₮ with the agent for any adverse move; requiring the net pays
+      // the freelancer exactly as quoted and lets the fee absorb the difference. The receipt
+      // records what the conversion actually returned (`received_amount_raw`).
+      minBuyAmountRaw: BigInt(quote.payout.amount_raw),
+      quotedBuyAmountRaw: grossRaw,
       agent: ctx.cfg.agentAddress,
       onSwapBroadcast(hash) {
         broadcastSwapHash = hash;

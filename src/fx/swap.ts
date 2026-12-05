@@ -23,8 +23,14 @@ export interface SwapRequest {
   sellToken: TokenRef;
   buyToken: TokenRef;
   sellAmountRaw: bigint;
-  /** Minimum local amount the quote promised (gross, before DalloPay's fee). */
+  /**
+   * The least local token the conversion may return: the quote's net payout. Anything above it
+   * is DalloPay's fee, so a firm quote that came in a little under the preview still pays the
+   * freelancer exactly what the quote promised; the fee absorbs the difference.
+   */
   minBuyAmountRaw: bigint;
+  /** What the quote previewed (gross, before DalloPay's fee). The simulated ledger converts at this. */
+  quotedBuyAmountRaw?: bigint;
   agent: Address;
   onSwapBroadcast?: (hash: string) => void;
 }
@@ -46,11 +52,12 @@ export class SimulatedSwap implements SwapExecutor {
   constructor(private readonly sim: SimChain) {}
 
   async execute(req: SwapRequest): Promise<SwapOutcome> {
+    const buyAmountRaw = req.quotedBuyAmountRaw ?? req.minBuyAmountRaw;
     const { hash } = await this.sim.executeSwap({
       sellToken: req.sellToken.address,
       buyToken: req.buyToken.address,
       sellAmountRaw: req.sellAmountRaw,
-      buyAmountRaw: req.minBuyAmountRaw,
+      buyAmountRaw,
       from: req.agent,
     });
     const tx = await this.sim.getTransaction(hash);
@@ -58,7 +65,7 @@ export class SimulatedSwap implements SwapExecutor {
     const received = await this.sim.balanceOf(req.buyToken.address, req.agent);
     return {
       txHash: hash,
-      buyAmountRaw: req.minBuyAmountRaw,
+      buyAmountRaw,
       source: "simulated-corridor",
       simulated: true,
       tagVerified: tag.ok,

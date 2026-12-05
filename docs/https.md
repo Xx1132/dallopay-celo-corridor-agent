@@ -12,6 +12,11 @@ Open the assigned URL, create an invoice, open its payment link, choose the demo
 
 Keep the signer and the persistent live data directory on the operator's machine. Use a stable hostname under a domain you control for the live agent's metadata. Keep the Render simulation on its separate URL.
 
+Two things learned on 2026-12-05 that decide the hostname:
+
+- A quick tunnel (`cloudflared tunnel --url http://127.0.0.1:8787`) gets a new `*.trycloudflare.com` name every time it starts, and is rate-limited. The registration would outlive it, so `erc8004:register` and `erc8004:set-uri` refuse such a name on mainnet (`--allow-temporary-url` accepts it on a testnet only).
+- If the zone already routes `*.<zone>` to a Worker as a wildcard custom domain (for example for preview URLs), a tunnel CNAME under that zone is answered by the Worker, not the tunnel: the request returns the Worker's 404 with `x-preview-user-error: true`. Check with `curl -sI https://<tunnel-host>/health` before configuring `PUBLIC_URL`, and use a hostname the wildcard does not cover.
+
 1. In the Cloudflare dashboard, create a named Cloudflare Tunnel. Install its connector on the PC using the dashboard's Windows instructions. Create an Access self-hosted application on the intended hostname and allow the operator's account. Keep a narrower public exception for the read-only agent card, registration document and health paths if judges need anonymous access. Configure access before routing traffic.
 2. Publish the tunnel hostname to `http://127.0.0.1:8787`. In the operator's local `.env`, set `HOST=127.0.0.1`, `PORT=8787` and `PUBLIC_URL=https://<your-tunnel-hostname>`. Keep the host awake and run a single Node process against its own durable `DATA_DIR`. Keep the tunnel token and wallet keys on the operator's machine.
 3. Start in simulation to test the hostname and access policy. From a signed-out browser verify the discovery document is readable and state-changing routes require operator authentication. Stop the test process before using the real signer. Follow [Run a real conversion](../README.md#run-a-real-conversion) for registration, deployment and payment. Start the live process with a separate persistent data directory.

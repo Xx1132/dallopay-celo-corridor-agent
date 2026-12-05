@@ -50,7 +50,7 @@ proven is marked and the reason is given.
 | --- | --- | --- |
 | Contract + tests (on-chain ERC-8021 parsing, duplicate quote/receipt, zero checks, permissionless) | **Verified** | `npm run contract:test` → 10 passing; `contracts/ReceiptRegistry.sol` |
 | Corridor flow end to end (quote → verify → convert → payout → receipt → anchor) | **Verified** on the simulated ledger | `npm run demo`; receipt hash `0x4c3e03a005d7158be0f6619b3ac3a5dfb36bf7a41805c16a1d7af05a7ba6aabf` (`docs/demo-receipt.json`, re-hashed → matches) |
-| Payment verification, replay protection, amount/recipient/token/payer/tag rejection | **Verified** | `test/verify.test.ts` (13 tests), `test/settlement.test.ts` (7 tests) |
+| Payment verification, replay protection, amount/recipient/token/payer/tag rejection | **Verified** | `test/verify.test.ts` (13 tests), `test/settlement.test.ts` (8 tests) |
 | ERC-8021 suffix format (`[codes][len][schema 0][marker]`), encode + independent decode + SDK cross-check | **Verified** | `npm run tag:proof` → `docs/tag-proof.json` (35-byte suffix at byte offset 68 of a real `transfer` call) |
 | Celo mainnet RPC reachable, USD₮ token, ERC-8004 registries have code | **Verified** live | `NETWORK=celo-mainnet npm run check` → 11/11, `docs/chain-check-celo-mainnet.json` (chainId 42220) |
 | Celo Sepolia RPC + USD₮ `0xd077A400…4fDb` are real ("USD₮", 6 decimals) | **Verified** live | `NETWORK=celo-sepolia npm run check` → `docs/chain-check-celo-sepolia.json` |
@@ -59,7 +59,8 @@ proven is marked and the reason is given.
 | A2A agent card and ERC-8004 registration document | **Verified** (served and shape-tested) | `GET /.well-known/agent-card.json`, `GET /agent/registration.json`, `test/server.test.ts` |
 | Real Celo mainnet transaction (payment, swap, payout, anchor) | **Not verified — not run** | Not funded: at mainnet block 84573933 (2026-12-05) the agent wallet `0x4D6CDa87aA40456122381FD85Ba69c62f7BDAF58` and the buyer wallet held 0 CELO and 0 USD₮. Needs a funded agent and buyer, an external recipient and the user's approval (see "Run a real conversion"). |
 | Firm Textile FX quote / actual FX conversion | **Not verified — not requested** | A firm quote locks maker inventory for a funded `taker`; no funded wallet was used. Corridor minimum is **1 USD₮** (`minSellAmount 1000000`), above the 0.05 USD₮ demo size. |
-| ERC-8004 on-chain registration (`agentId`) | **Verified on Celo Sepolia (testnet) only** — not on mainnet | `agentId` **1233** in the Sepolia identity registry `0x8004A818…BD9e`, owner `0x4D6CDa87…DAF58`, tx [`0x408fad7c…83e8`](https://sepolia.celoscan.io/tx/0x408fad7c11360c1b660534d6dd799eb5f36a76713dbd7fdb909e5445ffe983e8) (block 43191106, 2026-12-05 12:51:34 UTC). Receipt status, `ownerOf(1233)` and the `celo_544ef6831a4a` tag in the calldata were read back from the chain. Its service endpoints name a temporary `trycloudflare.com` origin. No mainnet registration yet. |
+| ERC-8004 on-chain registration (`agentId`) | **Verified on Celo Sepolia (testnet) only** — not on mainnet | `agentId` **1233** in the Sepolia identity registry `0x8004A818…BD9e`, owner `0x4D6CDa87…DAF58`, tx [`0x408fad7c…83e8`](https://sepolia.celoscan.io/tx/0x408fad7c11360c1b660534d6dd799eb5f36a76713dbd7fdb909e5445ffe983e8) (block 43191106, 2026-12-05 12:51:34 UTC). Receipt status, `ownerOf(1233)` and the `celo_544ef6831a4a` tag in the calldata were read back from the chain. Its service endpoints name a temporary `trycloudflare.com` origin, and its stored document lists no `registrations` (the id did not exist at mint time); `npm run erc8004:set-uri` replaces both once a stable origin answers. No mainnet registration yet. |
+| Re-pointing a registration (`npm run erc8004:set-uri`) and the public-origin check | **Verified as a dry run on Celo Sepolia** — nothing sent | For agent 1233 the script read `ownerOf` and the stored `tokenURI`, and an `eth_call` simulation of `setAgentURI` from the owner succeeded (gas estimate 251,558). With the temporary origin it refused `--yes` before sending. `test/public-origin.test.ts` (7 tests). |
 | ReceiptRegistry deployed to Celo | **Verified on Celo Sepolia (testnet) only** — not on mainnet | [`0xf1b11312Fb587c1D15f6ed946eF785d80057Af33`](https://sepolia.celoscan.io/address/0xf1b11312Fb587c1D15f6ed946eF785d80057Af33), tx [`0xc9945924…65aa`](https://sepolia.celoscan.io/tx/0xc99459248b69080f19e1a7a31cc5a50a31a4f8daa87cab8c7cb5752ed13f65aa) (block 43191085, 2026-12-05 12:51:13 UTC). `attributionCode()` returns `celo_544ef6831a4a` and the deploy calldata carries the same tag. Textile FX has no Sepolia corridor, so no receipt has been anchored there. No mainnet deployment yet. |
 | Live swap path (`src/fx/swap.ts` `TextileSwap`) | **Not exercised** | Written against the documented API, disabled unless `ALLOW_LIVE_MAINNET=1`; the simulated swap is what runs. |
 | Faucet claim | **Celo Sepolia only** | 1 testnet CELO from faucet.celo.org to the agent wallet on 2026-12-05 (the owner passed the reCAPTCHA in their own browser). The mainnet hackathon faucets were not claimed. Addresses and codes below. |
@@ -157,7 +158,7 @@ after a restart. Use fictional recipient details in the public demo.
 ### Read-only checks against live Celo
 
 ```bash
-NETWORK=celo-mainnet npm run check        # RPC, token, ERC-8004 registries, corridor, faucets
+NETWORK=celo-mainnet npm run check        # RPC, token, ERC-8004 registries, corridor, faucets; exits 1 if a required check fails (faucets are informational)
 NETWORK=celo-sepolia npm run check
 NETWORK=celo-mainnet npm run fx:preview -- --usd=0.05   # live Textile FX preview
 npm run tag:proof                         # byte-level ERC-8021 proof
@@ -177,6 +178,8 @@ only key the code ever reads is `AGENT_PRIVATE_KEY`.
 | `AGENT_PRIVATE_KEY` | corridor wallet; only read in `rpc` mode and by the deploy/register scripts |
 | `REGISTRY_ADDRESS` | `ReceiptRegistry` deployment |
 | `RECIPIENT_ADDRESS` | the freelancer's own wallet (must not be funded by us) |
+| `FREELANCER_NAME`, `FREELANCER_COUNTRY` | the recipient named on quotes and receipts; required in `rpc` mode (the simulated ledger uses the fictional demo identity) |
+| `PUBLIC_URL` | the HTTPS origin written into the agent card and the ERC-8004 registration; it must be a hostname you control, not a temporary tunnel name |
 | `ATTRIBUTION_TAG` | `celo_544ef6831a4a` |
 | `FX_SOURCE` | `indicative` (bundled table from the live preview) or `textile-preview` (live preview per quote) |
 | `FEE_BPS` | corridor fee, default 25 bps of the local amount |
@@ -239,6 +242,14 @@ curl -s -X POST localhost:8787/api/receipts/verify \
   registration file as a `data:` URI, mints the identity to that wallet, reads the `agentId` from the
   `Registered` event, and tells you to set `AGENT_ID` so the served file publishes
   `registrations: [{agentId, agentRegistry}]`. Until that runs, the file lists no registrations.
+  Before minting it fetches `PUBLIC_URL`'s `/health`, agent card and registration document and
+  refuses `--yes` unless they answer for this chain and wallet from an owned HTTPS hostname
+  (temporary tunnel names such as `*.trycloudflare.com` are refused; a testnet run can pass
+  `--allow-temporary-url`).
+- **Re-point** — `AGENT_ID=<id> npm run erc8004:set-uri -- --yes` sends `setAgentURI` with the
+  current document. Run it once after registering, so the on-chain document names its own
+  `agentId`, and again whenever `PUBLIC_URL` changes. It checks ownership and the origin, simulates
+  the call, and reads `tokenURI` back after the transaction.
 - **Registries used** (from docs.celo.org): Celo mainnet identity
   `0x8004A169FB4a3325136EB29fA0ceB6D2e539a432`, Sepolia identity
   `0x8004A818BFB912233c491871b3d84c89A494BD9e`. Both were confirmed to hold code by `npm run check`.
@@ -252,7 +263,7 @@ operations — funds it needs, the two gated deploys, the invoice run, and the v
 submission — is in [docs/mainnet-run.md](docs/mainnet-run.md). In order:
 
 1. **Wallet.** Put a Celo address in `AGENT_ADDRESS` and fund it. `CHAIN_MODE=rpc` refuses to start
-   without `AGENT_ADDRESS` and `RECIPIENT_ADDRESS`, and refuses an `AGENT_ADDRESS` that does not
+   without `AGENT_ADDRESS`, `RECIPIENT_ADDRESS`, `FREELANCER_NAME` and `FREELANCER_COUNTRY`, and refuses an `AGENT_ADDRESS` that does not
    match `AGENT_PRIVATE_KEY` — a quote must never name a deposit address we cannot spend from, and a
    payout must never go to a demo address:
    - CELO for gas — https://app.faucetdrops.io/faucet/celo-agentic-hackathons-celo-3585 (code `PM2M4C`,
@@ -265,9 +276,9 @@ submission — is in [docs/mainnet-run.md](docs/mainnet-run.md). In order:
    `/v2/rfq/levels`), and that floor is $1 of notional — so the real conversion is 1 USD₮, not the
    0.05 USD₮ the demo uses. Buyers can pay the agent in any amount; the corridor conversion is what
    has the floor.
-4. **Register the agent first.** Configure the public HTTPS agent endpoint in `PUBLIC_URL`, the local signer, `NETWORK=celo-mainnet` and the event attribution tag. With `CHAIN_MODE=sim`, run `npm run erc8004:register` for the read-only preflight, then `npm run erc8004:register -- --yes` to mint. Retain the transaction and configure the confirmed `AGENT_ID`. Complete the organizer's wallet and attribution setup before tracked use.
+4. **Register the agent first.** Configure the public HTTPS agent endpoint in `PUBLIC_URL`, the local signer, `NETWORK=celo-mainnet` and the event attribution tag. With `CHAIN_MODE=sim`, run `npm run erc8004:register` for the read-only preflight, then `npm run erc8004:register -- --yes` to mint. Both read `PUBLIC_URL` back first, so the server must already be answering there (start it with `ALLOW_LIVE_MAINNET=0`, which serves the documents but takes no live quotes). Retain the transaction, configure the confirmed `AGENT_ID`, and run `npm run erc8004:set-uri -- --yes` once so the stored document names that id. Complete the organizer's wallet and attribution setup before tracked use.
 5. **Deploy the registry.** Run `npm run contract:compile`, then `npm run deploy:registry` to inspect the signer and gas balance. Run `npm run deploy:registry -- --yes` once and save the confirmed `REGISTRY_ADDRESS`. Keep private keys in the operator's local environment.
-6. **Pay the invoice.** Start a single server using a persistent live data directory, `CHAIN_MODE=rpc`, `FX_SOURCE=textile-preview` and `ALLOW_LIVE_MAINNET=1`. Use a separate buyer wallet funded with at least 1 USD₮ and gas. Create a quote and open its payment link in a Celo-compatible browser wallet. Check the exact USD₮, mainnet, agent deposit and external payout wallet before approving. The buyer's key stays in the wallet. The server requests a firm FX quote after verifying the deposit. A changed price can still prevent settlement; an accepted deposit requires reconciliation in that case.
+6. **Pay the invoice.** Start a single server using a persistent live data directory, `CHAIN_MODE=rpc`, `FX_SOURCE=textile-preview` and `ALLOW_LIVE_MAINNET=1`. Use a separate buyer wallet funded with at least 1 USD₮ and gas. Create a quote and open its payment link in a Celo-compatible browser wallet. Check the exact USD₮, mainnet, agent deposit and external payout wallet before approving. The buyer's key stays in the wallet. The server requests a firm FX quote after verifying the deposit. The conversion must return at least the quoted payout; DalloPay's fee absorbs a firm quote that comes in under the preview, and the receipt records the amount actually received. A price that falls below the payout still prevents settlement; an accepted deposit requires reconciliation in that case.
 7. **Keep the evidence.** Reopening the payment link in the same browser recovers the submitted hash. Another browser can paste the original hash under “Already sent the payment?” Check the settlement's swap, payout and anchor hashes and the independent recipient's payout on the explorer before using them in the Loops House entry. A wallet UI or a simulated receipt alone does not demonstrate a mainnet payout.
 
 ---

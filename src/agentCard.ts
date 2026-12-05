@@ -149,3 +149,22 @@ export function buildErc8004Registration(cfg: AppConfig, agentId?: number): Erc8
     network: { chainId: cfg.network.chainId, name: cfg.network.label },
   };
 }
+
+/**
+ * The registration as the registry stores it: a `data:` URI, so the on-chain record cannot 404 even
+ * when the agent's own host is down. The services inside it still point at `PUBLIC_URL`.
+ */
+export function registrationDataUri(cfg: AppConfig, agentId?: number): string {
+  return `data:application/json;base64,${Buffer.from(JSON.stringify(buildErc8004Registration(cfg, agentId))).toString("base64")}`;
+}
+
+/** Decode a `data:application/json;base64,…` agent URI back to its document, or null. */
+export function decodeRegistrationDataUri(uri: string): Erc8004Registration | null {
+  const prefix = "data:application/json;base64,";
+  if (!uri.startsWith(prefix)) return null;
+  try {
+    return JSON.parse(Buffer.from(uri.slice(prefix.length), "base64").toString("utf8")) as Erc8004Registration;
+  } catch {
+    return null;
+  }
+}

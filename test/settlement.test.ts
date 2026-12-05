@@ -5,6 +5,7 @@ import { settleQuotePayment, SettlementError } from "../src/settlement.js";
 import { verifyReceiptDocument } from "../src/receipt.js";
 import { testContext } from "./helpers.js";
 import { formatAmount } from "../src/money.js";
+import { SimulatedSwap } from "../src/fx/swap.js";
 
 describe("corridor settlement", () => {
   test("runs quote → payment → swap → payout → receipt → anchor", async () => {
@@ -155,6 +156,34 @@ describe("corridor settlement", () => {
     );
     assert.equal(await ctx.sim!.balanceOf(quote.payout.token.address, quote.payout.to), 0n);
     assert.equal(ctx.store.isPaymentTxUsed(payment.txHash), true);
+  });
+
+  test("a conversion under the preview but above the payout still pays exactly the quoted net", async () => {
+    const ctx = await testContext();
+    const quote = await createQuoteFor(ctx, { amountUsd: "0.05", localToken: "IDRX" });
+    const payment = await payQuoteAsDemoBuyer(ctx, quote);
+    const net = BigInt(quote.payout.amount_raw);
+    const gross = net + BigInt(quote.fx.fee_amount_raw);
+    assert.ok(gross - net > 1n, "the fee leaves room under the preview");
+
+    const real = new SimulatedSwap(ctx.sim!);
+    const asked: { min?: bigint; quoted?: bigint } = {};
+    ctx.swap = {
+      async execute(req) {
+        asked.min = req.minBuyAmountRaw;
+        asked.quoted = req.quotedBuyAmountRaw;
+        // The firm quote at payment time came in one unit above the payout, well under the preview.
+        return real.execute({ ...req, quotedBuyAmountRaw: req.minBuyAmountRaw + 1n });
+      },
+    };
+    const settlement = await settleQuotePayment(ctx, { quoteId: quote.id, txHash: payment.txHash });
+
+    assert.equal(asked.min, net, "the floor is the payout");
+    assert.equal(asked.quoted, gross, "the preview is passed along for reference");
+    assert.equal(settlement.status, "settled");
+    assert.equal(await ctx.sim!.balanceOf(quote.payout.token.address, quote.payout.to), net);
+    assert.equal(await ctx.sim!.balanceOf(quote.payout.token.address, ctx.cfg.agentAddress), 1n);
+    assert.equal(settlement.receipt!.fx.received_amount_raw, (net + 1n).toString());
   });
 
   test("a failed anchor still leaves the payout recorded as settled", async () => {

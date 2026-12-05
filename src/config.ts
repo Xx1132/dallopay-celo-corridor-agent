@@ -106,6 +106,11 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     if (!process.env.RECIPIENT_ADDRESS?.trim()) {
       throw new Error("CHAIN_MODE=rpc needs RECIPIENT_ADDRESS — the freelancer's own wallet, not the demo address");
     }
+    // Every quote and receipt names the recipient. Falling back to the demo name would put a
+    // fictional person on a mainnet receipt next to a real wallet.
+    if (!process.env.FREELANCER_NAME?.trim() || !process.env.FREELANCER_COUNTRY?.trim()) {
+      throw new Error("CHAIN_MODE=rpc needs FREELANCER_NAME and FREELANCER_COUNTRY — the recipient's own name and country, not the demo identity");
+    }
   }
   return { ...cfg, ...overrides };
 }

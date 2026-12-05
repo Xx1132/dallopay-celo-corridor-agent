@@ -24,12 +24,15 @@ interface Check {
   ok: boolean;
   detail: string;
   evidence?: unknown;
+  /** Reported but not required: a failure here does not fail the command. */
+  informational?: boolean;
 }
 
 const checks: Check[] = [];
 const record = (check: Check) => {
   checks.push(check);
-  console.log(`${check.ok ? "PASS" : "FAIL"}  ${check.name} — ${check.detail}`);
+  const label = check.ok ? "PASS" : check.informational ? "INFO" : "FAIL";
+  console.log(`${label}  ${check.name} — ${check.detail}`);
 };
 
 const cfg = loadConfig();
@@ -117,9 +120,11 @@ try {
       ? `USD₮→IDRX corridor live on ${net.chainId}; minSellAmount ${corridor.minSellAmount} raw (${Number(corridor.minSellAmount) / 10 ** net.usdt.decimals} USD₮), ${corridor.levels?.length ?? 0} maker levels`
       : `no USD₮→IDRX pair returned for chain ${net.chainId}`,
     evidence: corridor ?? null,
+    // Textile FX has no testnet corridor; on a testnet this line is a note, not a failure.
+    informational: net.isTestnet,
   });
 } catch (err) {
-  record({ name: "textile corridor", ok: false, detail: (err as Error).message });
+  record({ name: "textile corridor", ok: false, detail: (err as Error).message, informational: net.isTestnet });
 }
 
 if (net.local.IDRX) {
@@ -170,9 +175,9 @@ for (const [name, url] of [
 ] as const) {
   try {
     const res = await fetch(url, { method: "GET", signal: AbortSignal.timeout(15_000) });
-    record({ name, ok: res.ok || res.status < 500, detail: `HTTP ${res.status} (no funds requested; captcha not attempted)` });
+    record({ name, ok: res.ok || res.status < 500, detail: `HTTP ${res.status} (no funds requested; captcha not attempted)`, informational: true });
   } catch (err) {
-    record({ name, ok: false, detail: `unreachable: ${(err as Error).message}` });
+    record({ name, ok: false, detail: `unreachable: ${(err as Error).message}`, informational: true });
   }
 }
 
@@ -196,5 +201,8 @@ const body = JSON.stringify(summary, null, 2);
 writeFileSync(`docs/chain-check-${net.key}.json`, body);
 if (net.key === "celo-mainnet") writeFileSync("docs/chain-check.json", body);
 const failed = checks.filter((c) => !c.ok);
+const required = failed.filter((c) => !c.informational);
 console.log(`\n${checks.length - failed.length}/${checks.length} checks passed — wrote docs/chain-check-${net.key}.json`);
-process.exitCode = 0;
+if (required.length) console.log(`required check(s) failed: ${required.map((c) => c.name).join(", ")}`);
+// A failed required check fails the command, so a script or CI step cannot read it as a pass.
+process.exitCode = required.length ? 1 : 0;

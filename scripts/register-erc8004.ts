@@ -11,16 +11,22 @@
  *    `register()` returns is `_lastId` at simulation time and can be stale if someone else
  *    registered in the same block (docs.celo.org/build-on-celo/build-with-ai/8004).
  * 4. Set AGENT_ID in .env afterwards so /agent/registration.json publishes the `registrations`
- *    entry, and re-point the registry with setAgentURI if the URI changes.
+ *    entry, then run `npm run erc8004:set-uri -- --yes` once so the on-chain document carries the
+ *    same id. Run set-uri again whenever PUBLIC_URL changes.
+ *
+ * Before minting it reaches PUBLIC_URL and refuses a temporary tunnel name or an origin that does
+ * not answer as this agent (src/publicOrigin.ts): the registration outlives the process that
+ * served it. On a testnet, --allow-temporary-url accepts a temporary name that answers correctly.
  *
  * This spends gas, so it requires --yes. Nothing here is run by the automated tests.
  */
 import { createPublicClient, createWalletClient, http, decodeEventLog, keccak256, toHex, type Abi } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { loadConfig } from "../src/config.js";
-import { buildErc8004Registration } from "../src/agentCard.js";
+import { buildErc8004Registration, registrationDataUri } from "../src/agentCard.js";
 import { viemChain } from "../src/chain.js";
 import { attributionSuffix } from "../src/tag.js";
+import { requirePublicOrigin } from "./lib/originGate.js";
 
 const IDENTITY_REGISTRY_ABI = [
   {
@@ -39,6 +45,7 @@ const IDENTITY_REGISTRY_ABI = [
 
 const cfg = loadConfig();
 const yes = process.argv.includes("--yes");
+const allowTemporary = process.argv.includes("--allow-temporary-url");
 if (!cfg.agentPrivateKey) {
   console.error("AGENT_PRIVATE_KEY is required: the identity NFT is minted to that wallet, and that wallet becomes the agent's payment address.");
   process.exit(1);
@@ -52,7 +59,7 @@ const publicClient = createPublicClient({ chain, transport: http(cfg.network.rpc
 const wallet = createWalletClient({ account, chain, transport: http(cfg.network.rpcUrl), dataSuffix: attributionSuffix(cfg.attributionTag) });
 
 const registration = buildErc8004Registration(cfg);
-const uri = `data:application/json;base64,${Buffer.from(JSON.stringify(registration)).toString("base64")}`;
+const uri = registrationDataUri(cfg);
 
 console.log(`network     ${cfg.network.label} (${cfg.network.chainId})`);
 console.log(`registry    ${registry}`);
@@ -61,9 +68,6 @@ console.log(`agentURI    ${uri.length} bytes (data: URI built from buildErc8004R
 console.log(`services    ${registration.services.map((s) => `${s.name}:${s.endpoint}`).join(", ")}`);
 
 if (await publicClient.getChainId() !== cfg.network.chainId) throw new Error("RPC chain does not match NETWORK");
-if (yes && !cfg.network.isTestnet && (!cfg.publicUrl.startsWith("https://") || ["localhost","127.0.0.1"].includes(new URL(cfg.publicUrl).hostname))) {
-  throw new Error("Set PUBLIC_URL to the public HTTPS endpoint for the agent before minting its registration");
-}
 if (yes && process.env.AGENT_ID?.trim()) throw new Error("AGENT_ID already configured; verify the existing registration");
 const code = await publicClient.getCode({ address: registry });
 if (!code || code === "0x") {
@@ -71,6 +75,7 @@ if (!code || code === "0x") {
   process.exit(1);
 }
 console.log(`registry    code present (${(code.length - 2) / 2} bytes)`);
+await requirePublicOrigin(cfg, { yes, allowTemporary });
 
 if (!yes) {
   console.log("\nDry run. Re-run with --yes to register (this spends gas and mints the identity NFT).");
@@ -93,6 +98,7 @@ console.log(`status      ${receipt.status}`);
 if (agentId !== null) {
   console.log(`agentId     ${agentId}`);
   console.log(`\nAdd to .env:\nAGENT_ID=${agentId}`);
+  console.log("Then run `npm run erc8004:set-uri -- --yes` once: it writes the same document with `registrations` naming this id.");
   console.log(`Then check https://8004scan.io for the identity and set the wallet in the Loops House entry.`);
 } else {
   throw new Error(`No matching Registered event in ${hash}. Reconcile this receipt before retrying.`);

@@ -15,7 +15,7 @@ funds it needs, and the values to keep.
 | --- | --- | --- |
 | USD₮ for the corridor | **≥ 1 USD₮** (plus the 25 bps fee) | Textile FX enforces `minSellAmount 1 000 000` = 1 USD₮ on a firm quote; 0.05 USD₮ only previews |
 | USD₮ for the buyer wallet | the quote's gross amount (≥ 1 USD₮) | the buyer pays the invoice from a second wallet |
-| CELO for the agent | ~0.3–0.6 CELO | approve (if the allowance is short), swap, payout, anchor, and the two deploys below |
+| CELO for the agent | ~0.8 CELO (keep 1) | approve (if the allowance is short), swap, payout, anchor, the registry deploy, the registration and its `set-uri` below. Measured on 2026-12-05: about 2.73 M gas for all but `set-uri` (≈0.25 M more) at ~200 gwei; on Celo Sepolia the deploy used 1,063,108 gas and the registration 892,380 |
 | CELO for the buyer | ~0.02 CELO | one tagged ERC-20 transfer |
 | External recipient | a real person or business outside the team, with their own Celo wallet that this project has never funded, who agrees to be named | required by the track |
 
@@ -31,15 +31,28 @@ may take a day or two to arrange, and it is the reason to start before the deadl
 
 ## 1. A public HTTPS endpoint first (ERC-8004 refuses localhost)
 
-`npm run erc8004:register -- --yes` refuses to mint on mainnet unless `PUBLIC_URL` is a public
-HTTPS origin, because the registration document must resolve for whoever checks the agent. Two
-routes, both documented in [https.md](https.md):
+The registration names `PUBLIC_URL` as the agent's web and A2A endpoints and stays on chain until
+the owner replaces it, so the origin has to be one that still answers next week.
+`npm run erc8004:register -- --yes` (and `erc8004:set-uri -- --yes`) fetch `/health`, the agent card
+and `/agent/registration.json` from `PUBLIC_URL` first, and send nothing unless:
+
+- it is an HTTPS origin (no path) on a public name, not `localhost`;
+- it is **not a temporary tunnel name** — `*.trycloudflare.com` quick tunnels, `loca.lt`,
+  `localhost.run` and similar get a new name every time the tunnel restarts (a testnet rehearsal can
+  pass `--allow-temporary-url`; mainnet cannot);
+- `/health` reports this chain id and `AGENT_ADDRESS`, and the agent card and registration document
+  advertise the same origin.
+
+Routes, documented in [https.md](https.md):
 
 - **Render** — the [Blueprint dashboard](https://dashboard.render.com/blueprint/new?repo=https://github.com/Xx1132/dallopay-celo-corridor-agent) deploys `render.yaml` as a free web service and supplies `RENDER_EXTERNAL_URL`.
-- **Cloudflare Tunnel from the signing machine** — `HOST=127.0.0.1`, `PORT=8787`, `PUBLIC_URL=https://<tunnel-host>`, one Node process, durable `DATA_DIR`.
+- **Named Cloudflare Tunnel from the signing machine** — on a hostname in a zone you control:
+  `HOST=127.0.0.1`, `PORT=8787`, `PUBLIC_URL=https://<tunnel-host>`, one Node process, durable
+  `DATA_DIR`. A quick tunnel (`cloudflared tunnel --url …`) is not enough: its name is temporary.
 
-Check the endpoint before minting: `/health` returns `mode` and `/.well-known/agent-card.json`
-advertises the same origin.
+Serve the documents before registering: start the server with `ALLOW_LIVE_MAINNET=0` (it answers
+`/health` and the documents but takes no live quotes), run the dry run, read its `origin` lines,
+then register.
 
 ## 2. Configure `.env`
 
@@ -72,7 +85,8 @@ NETWORK=celo-mainnet npm run check          # RPC, USD₮, registries, corridor,
 ```
 
 `npm run check` prints the agent wallet's USD₮ and CELO balance and rewrites
-`docs/chain-check-celo-mainnet.json` with the result. Do not continue until the agent shows ≥ 1 USD₮
+`docs/chain-check-celo-mainnet.json` with the result. It exits with status 1 when a required check
+fails (the faucet lines are informational). Do not continue until the agent shows ≥ 1 USD₮
 and CELO. The buyer's balance is not covered by the check (it only knows `AGENT_ADDRESS`), so look at
 that wallet directly.
 
@@ -86,15 +100,26 @@ NETWORK=celo-mainnet npm run deploy:registry -- --yes   # deploys ReceiptRegistr
 Save the address as `REGISTRY_ADDRESS` in `.env`. The constructor takes the attribution code, so an
 anchoring transaction without the tag reverts on chain.
 
-## 4. Register the ERC-8004 identity (one gas payment)
+## 4. Register the ERC-8004 identity (two gas payments)
+
+With the server answering at `PUBLIC_URL` (step 1):
 
 ```bash
-NETWORK=celo-mainnet npm run erc8004:register           # preflight: registry code, owner, agentURI
+NETWORK=celo-mainnet npm run erc8004:register           # preflight: registry code, owner, agentURI, origin
 NETWORK=celo-mainnet npm run erc8004:register -- --yes  # mints the identity NFT, prints agentId + tx
 ```
 
 Save `AGENT_ID` in `.env` so `/agent/registration.json` publishes `registrations: [{agentId, agentRegistry}]`.
-Look the agent up on https://8004scan.io once it is minted.
+The document stored at mint time cannot contain its own id, so write the same document again with
+the id filled in:
+
+```bash
+NETWORK=celo-mainnet npm run erc8004:set-uri            # compares the stored document, simulates setAgentURI
+NETWORK=celo-mainnet npm run erc8004:set-uri -- --yes   # sends it and reads tokenURI back
+```
+
+Run `erc8004:set-uri` again whenever `PUBLIC_URL` changes. Look the agent up on https://8004scan.io
+once it is minted.
 
 ## 5. The corridor itself — invoice → tagged swap → payout → receipt → anchor
 
@@ -167,4 +192,6 @@ the calldata (the dashboard's tag badge does this; `npm run tag:proof` shows the
 - **Anchor fails** — the settlement stays `settled` with `anchor.anchored=false`; the payout already
   happened and is reported as it is.
 - **Payment accepted but the swap fails** (`SWAP_FAILED`) — the deposit is on chain and the quote is
-  consumed; reconcile by hand from the settlement record before trying again.
+  consumed; reconcile by hand from the settlement record before trying again. The firm quote only
+  has to cover the quoted payout: the fee absorbs a firm quote below the preview taken when the
+  quote was created, so this happens only when the price moved by more than the fee.
