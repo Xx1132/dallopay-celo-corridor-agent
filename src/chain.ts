@@ -76,7 +76,8 @@ export interface AnchorArgs {
 
 export interface ChainWriter {
   readonly signerAddress: Address;
-  transferErc20(args: { token: Address; to: Address; amount: bigint; from?: Address }): Promise<{ hash: `0x${string}` }>;
+  /** `onBroadcast` runs once the transaction hash exists, before the confirmation wait. */
+  transferErc20(args: { token: Address; to: Address; amount: bigint; from?: Address; onBroadcast?: (hash: `0x${string}`) => void }): Promise<{ hash: `0x${string}` }>;
   anchorReceipt(args: AnchorArgs): Promise<{ hash: `0x${string}` }>;
 }
 
@@ -202,6 +203,7 @@ export class SimChain implements ChainReader, ChainWriter {
     to: Address;
     amount: bigint;
     from?: Address;
+    onBroadcast?: (hash: `0x${string}`) => void;
     /** Tests only: send the transfer without the ERC-8021 suffix to prove it gets rejected. */
     tagged?: boolean;
   }): Promise<{ hash: `0x${string}` }> {
@@ -225,6 +227,7 @@ export class SimChain implements ChainReader, ChainWriter {
     const toBook = this.book(args.token, args.to);
     toBook.set(args.to.toLowerCase(), (toBook.get(args.to.toLowerCase()) ?? 0n) + args.amount);
     tx.logs.push(this.transferLog(args.token, from, args.to, args.amount));
+    args.onBroadcast?.(tx.hash);
     return { hash: tx.hash };
   }
 
@@ -457,7 +460,7 @@ export class RpcChain implements ChainReader, ChainWriter {
     }
   }
 
-  async transferErc20(args: { token: Address; to: Address; amount: bigint; from?: Address }): Promise<{ hash: `0x${string}` }> {
+  async transferErc20(args: { token: Address; to: Address; amount: bigint; from?: Address; onBroadcast?: (hash: `0x${string}`) => void }): Promise<{ hash: `0x${string}` }> {
     if (args.from && args.from.toLowerCase() !== this.signerAddress.toLowerCase()) {
       throw new ChainWriteError(
         `refusing to send from ${args.from}: this chain client only signs for ${this.signerAddress}`,
@@ -470,6 +473,7 @@ export class RpcChain implements ChainReader, ChainWriter {
       functionName: "transfer",
       args: [args.to, args.amount],
     });
+    args.onBroadcast?.(hash);
     await this.confirmWrite(hash, "Payout");
     return { hash };
   }

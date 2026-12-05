@@ -234,13 +234,21 @@ export async function settleQuotePayment(ctx: SettlementContext, input: SettleIn
     throw new SettlementError("INSUFFICIENT_FLOAT", message, HTTP.INSUFFICIENT_FLOAT, settlement);
   }
 
+  // The payout hash is written to disk as soon as it exists. If the process stops during the
+  // confirmation wait, the record still names the transfer that may already have paid the freelancer.
   let payoutHash: `0x${string}`;
+  let broadcastPayoutHash: `0x${string}` | null = null;
   try {
     const res = await ctx.chain.transferErc20({
       token: quote.payout.token.address,
       to: quote.payout.to,
       amount: payoutAmount,
       from: ctx.cfg.agentAddress,
+      onBroadcast(hash) {
+        broadcastPayoutHash = hash;
+        settlement.steps.push(step({ id: "payout", label: "Payout broadcast", status: "pending", tx_hash: hash, detail: "Awaiting the mined payout. Reconcile this hash before any manual payout." }, new Date(now()).toISOString()));
+        ctx.store.saveSettlement(settlement);
+      },
     });
     payoutHash = res.hash;
   } catch (err) {
@@ -248,12 +256,14 @@ export async function settleQuotePayment(ctx: SettlementContext, input: SettleIn
     settlement.status = "rejected";
     settlement.updated_at = new Date(now()).toISOString();
     settlement.error = { code: "PAYOUT_FAILED", message };
+    settlement.steps = settlement.steps.filter(s => s.id !== "payout");
     settlement.steps.push(
-      step({ id: "payout", label: "Payout requires review", status: "failed", tx_hash: err instanceof ChainWriteError ? err.txHash ?? null : null, detail: message }, settlement.updated_at)
+      step({ id: "payout", label: "Payout requires review", status: "failed", tx_hash: (err instanceof ChainWriteError ? err.txHash : undefined) ?? broadcastPayoutHash, detail: message }, settlement.updated_at)
     );
     ctx.store.saveSettlement(settlement);
     throw new SettlementError("PAYOUT_FAILED", message, HTTP.PAYOUT_FAILED, settlement);
   }
+  settlement.steps = settlement.steps.filter(s => s.id !== "payout");
 
   // Read the payout back: recipient, amount and tag, from the chain.
   const payoutTx = await ctx.chain.getTransaction(payoutHash);
