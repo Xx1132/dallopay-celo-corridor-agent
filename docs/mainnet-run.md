@@ -71,8 +71,10 @@ npm run typecheck && npm test && npm run contract:compile
 NETWORK=celo-mainnet npm run check          # RPC, USD₮, registries, corridor, faucets — read only
 ```
 
-`npm run check` ends with a balance block per wallet. Do not continue until the agent shows ≥ 1 USD₮
-and CELO, and the buyer shows its USD₮.
+`npm run check` prints the agent wallet's USD₮ and CELO balance and rewrites
+`docs/chain-check-celo-mainnet.json` with the result. Do not continue until the agent shows ≥ 1 USD₮
+and CELO. The buyer's balance is not covered by the check (it only knows `AGENT_ADDRESS`), so look at
+that wallet directly.
 
 ## 3. Deploy the receipt registry (one gas payment)
 
