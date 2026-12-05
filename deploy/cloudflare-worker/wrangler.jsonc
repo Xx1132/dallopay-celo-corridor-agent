@@ -1,0 +1,14 @@
+// A stable public origin for the agent on the operator's PC: this Worker forwards every request
+// through Workers VPC to a named Cloudflare Tunnel that reaches 127.0.0.1:8787. See docs/https.md.
+{
+  "name": "dallopay-celo-agent",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "vpc_services": [
+    // The id printed by `wrangler vpc service create` (see docs/https.md).
+    { "binding": "AGENT", "service_id": "<VPC_SERVICE_ID>" }
+  ]
+}

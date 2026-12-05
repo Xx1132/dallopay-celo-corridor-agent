@@ -30,6 +30,7 @@ needs Celo mainnet.
 | Agent wallet | both | `0x4D6CDa87aA40456122381FD85Ba69c62f7BDAF58` | key and address match |
 | ReceiptRegistry | Celo Sepolia (11142220) | [`0xf1b11312Fb587c1D15f6ed946eF785d80057Af33`](https://sepolia.celoscan.io/address/0xf1b11312Fb587c1D15f6ed946eF785d80057Af33), deploy tx [`0xc99459248b…65aa`](https://sepolia.celoscan.io/tx/0xc99459248b69080f19e1a7a31cc5a50a31a4f8daa87cab8c7cb5752ed13f65aa) | status success, `attributionCode() = celo_544ef6831a4a`, tag in calldata |
 | ERC-8004 identity | Celo Sepolia (11142220) | `agentId 1233`, register tx [`0x408fad7c11…83e8`](https://sepolia.celoscan.io/tx/0x408fad7c11360c1b660534d6dd799eb5f36a76713dbd7fdb909e5445ffe983e8) | status success, `ownerOf(1233)` = agent wallet, tag in calldata |
+| ERC-8004 document re-pointed | Celo Sepolia (11142220) | `setAgentURI` tx [`0x0207f21329…3fd39`](https://sepolia.celoscan.io/tx/0x0207f213290d96e954f15ff1047e95136cfca3f9bf541c37b88a18f407a3fd39) | status success, tag in calldata; `tokenURI(1233)` names `https://dallopay-celo-agent.nanna5934.workers.dev` and `registrations: [{agentId: 1233}]` |
 | Mainnet corridor (payment, swap, payout, anchor) | Celo mainnet (42220) | not run | at block 84573933 the agent and buyer wallets held 0 CELO and 0 USD₮ |
 
 The payment → Textile FX → IDRX payout flow cannot run on Celo Sepolia: Textile FX has no corridor
