@@ -247,7 +247,9 @@ curl -s -X POST localhost:8787/api/receipts/verify \
 
 ## Run a real conversion
 
-The pieces exist; what is missing is money and a person on the other side. In order:
+The pieces exist; what is missing is money and a person on the other side. The exact order of
+operations — funds it needs, the two gated deploys, the invoice run, and the values to keep for the
+submission — is in [docs/mainnet-run.md](docs/mainnet-run.md). In order:
 
 1. **Wallet.** Put a Celo address in `AGENT_ADDRESS` and fund it. `CHAIN_MODE=rpc` refuses to start
    without `AGENT_ADDRESS` and `RECIPIENT_ADDRESS`, and refuses an `AGENT_ADDRESS` that does not
