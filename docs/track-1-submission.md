@@ -20,6 +20,21 @@ The interactive demo uses a simulated ledger. It shows the complete invoice and 
 - [ERC-8021 attribution encoding and decoding](tag-proof.json)
 - From the hosted dashboard, create a 0.05 USD₮ quote, open the payment link, run the simulated payment and select **Re-hash & verify**.
 
+## Evidence recorded so far (2026-12-05)
+
+Only Celo Sepolia testnet transactions have been sent. They do not count as Track 1 evidence, which
+needs Celo mainnet.
+
+| What | Network | Value | Checked on chain |
+| --- | --- | --- | --- |
+| Agent wallet | both | `0x4D6CDa87aA40456122381FD85Ba69c62f7BDAF58` | key and address match |
+| ReceiptRegistry | Celo Sepolia (11142220) | [`0xf1b11312Fb587c1D15f6ed946eF785d80057Af33`](https://sepolia.celoscan.io/address/0xf1b11312Fb587c1D15f6ed946eF785d80057Af33), deploy tx [`0xc99459248b…65aa`](https://sepolia.celoscan.io/tx/0xc99459248b69080f19e1a7a31cc5a50a31a4f8daa87cab8c7cb5752ed13f65aa) | status success, `attributionCode() = celo_544ef6831a4a`, tag in calldata |
+| ERC-8004 identity | Celo Sepolia (11142220) | `agentId 1233`, register tx [`0x408fad7c11…83e8`](https://sepolia.celoscan.io/tx/0x408fad7c11360c1b660534d6dd799eb5f36a76713dbd7fdb909e5445ffe983e8) | status success, `ownerOf(1233)` = agent wallet, tag in calldata |
+| Mainnet corridor (payment, swap, payout, anchor) | Celo mainnet (42220) | not run | at block 84573933 the agent and buyer wallets held 0 CELO and 0 USD₮ |
+
+The payment → Textile FX → IDRX payout flow cannot run on Celo Sepolia: Textile FX has no corridor
+there and IDRX has no testnet deployment. It has run only on the simulated ledger.
+
 ## Before submitting to the Stablecoin Corridors track
 
 1. Add the verified public HTTPS demo link after checking the dashboard and agent card from a separate browser.
