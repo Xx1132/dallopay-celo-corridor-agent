@@ -1,4 +1,4 @@
-import { sendWalletPayment } from "./wallet.js";
+import { pickWallet, sendWalletPayment } from "./wallet.js";
 
 const id = encodeURIComponent(location.pathname.split("/").pop());
 const byId = id => document.getElementById(id);
@@ -112,7 +112,7 @@ async function run(manual) {
         await reconcile(hash);
       } else {
         if (!sentHash) {
-          sentHash = await sendWalletPayment(window.ethereum, getInvoice);
+          sentHash = await sendWalletPayment(await pickWallet(window), getInvoice);
           if (!hashPattern.test(sentHash)) throw new Error("Retrieve the transaction hash from the wallet history.");
           byId("hash").value = sentHash;
           localStorage.setItem(storageKey, sentHash);
