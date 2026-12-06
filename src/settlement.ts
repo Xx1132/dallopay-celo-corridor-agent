@@ -1,12 +1,12 @@
 import { randomBytes } from "node:crypto";
 import type { AppConfig } from "./config.js";
 import { ChainWriteError, decodeErc20Transfer, type ChainClient, type SimChain } from "./chain.js";
-import { hasTransfer } from "./transferEvidence.js";
+import { hasTransfer, netTransfers } from "./transferEvidence.js";
 import { formatAmount } from "./money.js";
 import { isExpired, type Quote } from "./quote.js";
 import { receiptHash, type CorridorReceipt } from "./receipt.js";
 import type { Settlement, SettlementStep, Store } from "./store.js";
-import type { SwapExecutor } from "./fx/swap.js";
+import type { SwapExecutor, SwapOutcome } from "./fx/swap.js";
 import { verifyAttribution } from "./tag.js";
 import { verifyPayment, type PaymentVerification } from "./verify.js";
 
@@ -70,6 +70,73 @@ export interface SettlementContext {
   sim?: SimChain;
   swap: SwapExecutor;
   now?: () => number;
+  /**
+   * How long to wait for the swap's credit to show in a balance read (rpc only). A read right after
+   * the mined swap can come from a node a block behind: on 2026-12-06 forno answered 0 IDRX after the
+   * swap that had credited 18,481.29 IDRX, and the payout stopped on INSUFFICIENT_FLOAT.
+   */
+  floatWait?: { tries: number; ms: number };
+}
+
+const FLOAT_WAIT = { tries: 10, ms: 2000 };
+
+async function readFloat(ctx: SettlementContext, token: `0x${string}`, needed: bigint): Promise<bigint> {
+  let float = await ctx.chain.balanceOf(token, ctx.cfg.agentAddress);
+  const wait = ctx.floatWait ?? (ctx.chain.kind === "rpc" ? FLOAT_WAIT : { tries: 0, ms: 0 });
+  for (let i = 0; float < needed && i < wait.tries; i++) {
+    await new Promise(resolve => setTimeout(resolve, wait.ms));
+    float = await ctx.chain.balanceOf(token, ctx.cfg.agentAddress);
+  }
+  return float;
+}
+
+/**
+ * A settlement that stopped on INSUFFICIENT_FLOAT after a mined swap: the payment is consumed, the
+ * swap is done, and no payout transaction exists (the stop happens before any payout is signed).
+ * Presenting the same payment hash again finishes it from the payout step. Anything else that used
+ * the hash — a payout that was broadcast, a receipt, another error — is never resumed.
+ */
+function stoppedBeforePayout(store: Store, quoteId: string, paymentTx: string): Settlement | null {
+  for (const s of store.listSettlements()) {
+    if (s.quote_id !== quoteId || s.status !== "rejected" || s.error?.code !== "INSUFFICIENT_FLOAT") continue;
+    if (s.verification?.code !== "OK" || s.receipt || s.receipt_hash || s.anchor) continue;
+    const payment = s.steps.find(x => x.id === "payment" && x.status === "done");
+    const swap = s.steps.find(x => x.id === "swap" && x.status === "done");
+    const payouts = s.steps.filter(x => x.id === "payout");
+    if (payment?.tx_hash?.toLowerCase() !== paymentTx.toLowerCase() || !swap?.tx_hash) continue;
+    if (payouts.length !== 1 || payouts[0].status !== "failed" || payouts[0].tx_hash) continue;
+    return s;
+  }
+  return null;
+}
+
+async function resumeAfterSwap(ctx: SettlementContext, quote: Quote, settlement: Settlement): Promise<Settlement> {
+  const now = () => ctx.now?.() ?? Date.now();
+  const swapStep = settlement.steps.find(x => x.id === "swap" && x.status === "done")!;
+  const swapTx = swapStep.tx_hash!;
+  // What the swap returned is read from its mined receipt, not from the stored text.
+  const swapReceipt = await ctx.chain.getTransactionReceipt(swapTx);
+  const received = swapReceipt?.status === "success" ? netTransfers(swapReceipt.logs, quote.payout.token.address, ctx.cfg.agentAddress) : 0n;
+  if (received < BigInt(quote.payout.amount_raw)) {
+    throw new SettlementError("INSUFFICIENT_FLOAT", `swap ${swapTx} credited ${formatAmount(received, quote.payout.token.decimals)} ${quote.payout.token.symbol}, below the payout`, HTTP.INSUFFICIENT_FLOAT, settlement);
+  }
+  const swapOutcome: SwapOutcome = {
+    txHash: swapTx,
+    buyAmountRaw: received,
+    source: swapStep.detail.match(/textile-rfq:[\w-]+/)?.[0] ?? "textile-rfq",
+    simulated: false,
+    tagVerified: swapStep.detail.includes("tag verified") ? true : null,
+    note: "resumed from the payout step",
+  };
+  settlement.steps = settlement.steps.filter(x => x.id !== "payout");
+  settlement.status = "pending";
+  settlement.error = null;
+  settlement.updated_at = new Date(now()).toISOString();
+  ctx.store.saveSettlement(settlement);
+  const payment = settlement.steps.find(x => x.id === "payment")!;
+  // The stored observation is the verified payment as it was recorded ({ ...observed }).
+  const observed = settlement.verification!.observed as unknown as NonNullable<PaymentVerification["observed"]>;
+  return payAndAnchor(ctx, quote, settlement, observed, payment.tx_hash!, swapOutcome);
 }
 
 function step(s: Omit<SettlementStep, "at">, at: string): SettlementStep {
@@ -127,6 +194,10 @@ export async function settleQuotePayment(ctx: SettlementContext, input: SettleIn
   }
   if (quote.status === "settled") {
     throw new SettlementError("QUOTE_ALREADY_SETTLED", `quote ${quote.id} is already settled`, 409);
+  }
+  if (ctx.store.isPaymentTxUsed(input.txHash)) {
+    const stopped = stoppedBeforePayout(ctx.store, quote.id, input.txHash);
+    if (stopped) return resumeAfterSwap(ctx, quote, stopped);
   }
 
   const settlement = newSettlement(quote, at);
@@ -224,10 +295,21 @@ export async function settleQuotePayment(ctx: SettlementContext, input: SettleIn
     )
   );
   ctx.store.saveSettlement(settlement);
+  return payAndAnchor(ctx, quote, settlement, observed, input.txHash, swapOutcome);
+}
 
+async function payAndAnchor(
+  ctx: SettlementContext,
+  quote: Quote,
+  settlement: Settlement,
+  observed: NonNullable<PaymentVerification["observed"]>,
+  paymentTx: string,
+  swapOutcome: SwapOutcome
+): Promise<Settlement> {
+  const now = () => ctx.now?.() ?? Date.now();
   // Payout: exactly the quoted net amount, to the quoted wallet.
   const payoutAmount = BigInt(quote.payout.amount_raw);
-  const float = await ctx.chain.balanceOf(quote.payout.token.address, ctx.cfg.agentAddress);
+  const float = await readFloat(ctx, quote.payout.token.address, payoutAmount);
   if (float < payoutAmount) {
     const message = `agent holds ${formatAmount(float, quote.payout.token.decimals)} ${quote.payout.token.symbol}, needs ${quote.payout.amount_display} for the payout`;
     settlement.status = "rejected";
@@ -319,7 +401,7 @@ export async function settleQuotePayment(ctx: SettlementContext, input: SettleIn
     ctx.cfg,
     quote,
     observed,
-    input.txHash,
+    paymentTx,
     swapOutcome.txHash,
     swapOutcome.simulated,
     swapOutcome.source,

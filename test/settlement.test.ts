@@ -186,6 +186,70 @@ describe("corridor settlement", () => {
     assert.equal(settlement.receipt!.fx.received_amount_raw, (net + 1n).toString());
   });
 
+  test("a balance read that lags the mined swap is read again before the payout (2026-12-06 mainnet)", async () => {
+    const ctx = await testContext();
+    const quote = await createQuoteFor(ctx, { amountUsd: "0.05", localToken: "IDRX" });
+    const payment = await payQuoteAsDemoBuyer(ctx, quote);
+    const read = ctx.chain.balanceOf.bind(ctx.chain);
+    let lagging = 2;
+    ctx.chain.balanceOf = async (token, owner) =>
+      token === quote.payout.token.address && owner === ctx.cfg.agentAddress && lagging-- > 0 ? 0n : read(token, owner);
+    ctx.floatWait = { tries: 3, ms: 1 };
+    const settlement = await settleQuotePayment(ctx, { quoteId: quote.id, txHash: payment.txHash });
+    assert.equal(settlement.status, "settled");
+    assert.equal(await ctx.sim!.balanceOf(quote.payout.token.address, quote.payout.to), BigInt(quote.payout.amount_raw));
+  });
+
+  test("a settlement stopped on INSUFFICIENT_FLOAT after its swap finishes from the payout step, once", async () => {
+    const ctx = await testContext();
+    const quote = await createQuoteFor(ctx, { amountUsd: "0.05", localToken: "IDRX" });
+    const payment = await payQuoteAsDemoBuyer(ctx, quote);
+    const net = BigInt(quote.payout.amount_raw);
+    const read = ctx.chain.balanceOf.bind(ctx.chain);
+    let lagging = true;
+    ctx.chain.balanceOf = async (token, owner) =>
+      lagging && token === quote.payout.token.address && owner === ctx.cfg.agentAddress ? 0n : read(token, owner);
+    ctx.floatWait = { tries: 0, ms: 0 };
+    let swaps = 0;
+    const real = new SimulatedSwap(ctx.sim!);
+    ctx.swap = { async execute(req) { swaps++; return real.execute(req); } };
+
+    const stopped = await settleQuotePayment(ctx, { quoteId: quote.id, txHash: payment.txHash }).catch((e) => e);
+    assert.ok(stopped instanceof SettlementError && stopped.code === "INSUFFICIENT_FLOAT");
+    assert.equal(stopped.settlement?.steps.find((s) => s.id === "payout")?.tx_hash, null);
+    assert.equal(await ctx.sim!.balanceOf(quote.payout.token.address, quote.payout.to), 0n);
+
+    lagging = false;
+    const finished = await settleQuotePayment(ctx, { quoteId: quote.id, txHash: payment.txHash });
+    assert.equal(finished.id, stopped.settlement!.id, "the same settlement record is finished");
+    assert.equal(finished.status, "settled");
+    assert.deepEqual(finished.steps.map((s) => s.id), ["quote", "payment", "swap", "payout", "receipt", "anchor"]);
+    assert.equal(swaps, 1, "the swap is not sent again");
+    assert.equal(await ctx.sim!.balanceOf(quote.payout.token.address, quote.payout.to), net);
+    assert.equal(finished.receipt!.fx.received_amount_raw, (net + BigInt(quote.fx.fee_amount_raw)).toString());
+    assert.equal(verifyReceiptDocument(finished.receipt, finished.receipt_hash!).matches, true);
+    assert.equal(ctx.store.listSettlements().length, 1);
+
+    // The same hash again is refused, and nothing is paid a second time.
+    await assert.rejects(
+      () => settleQuotePayment(ctx, { quoteId: quote.id, txHash: payment.txHash }),
+      (err: unknown) => err instanceof SettlementError && err.code === "QUOTE_ALREADY_SETTLED"
+    );
+    assert.equal(await ctx.sim!.balanceOf(quote.payout.token.address, quote.payout.to), net);
+  });
+
+  test("a stop after a payout was attempted, or on any other error, is never resumed", async () => {
+    const ctx = await testContext();
+    const quote = await createQuoteFor(ctx, { amountUsd: "0.05", localToken: "IDRX" });
+    const payment = await payQuoteAsDemoBuyer(ctx, quote);
+    ctx.chain.transferErc20 = async () => { throw new Error("node dropped the payout"); };
+    const first = await settleQuotePayment(ctx, { quoteId: quote.id, txHash: payment.txHash }).catch((e) => e);
+    assert.ok(first instanceof SettlementError && first.code === "PAYOUT_FAILED");
+    const again = await settleQuotePayment(ctx, { quoteId: quote.id, txHash: payment.txHash }).catch((e) => e);
+    assert.ok(again instanceof SettlementError && again.code !== "PAYOUT_FAILED", `not retried: ${again.code}`);
+    assert.equal(await ctx.sim!.balanceOf(quote.payout.token.address, quote.payout.to), 0n);
+  });
+
   test("a failed anchor still leaves the payout recorded as settled", async () => {
     const ctx = await testContext();
     const quote = await createQuoteFor(ctx, { amountUsd: "0.05", localToken: "IDRX" });

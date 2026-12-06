@@ -275,6 +275,8 @@ export class SimChain implements ChainReader, ChainWriter {
     const buyBook = this.book(args.buyToken, from);
     buyBook.set(from.toLowerCase(), (buyBook.get(from.toLowerCase()) ?? 0n) + args.buyAmountRaw);
     tx.logs.push(this.transferLog(args.sellToken, from, SIM_CORRIDOR_ADDRESS, args.sellAmountRaw));
+    // The credit is logged too, as the mainnet swap logs the maker's IDRX transfer to the agent.
+    tx.logs.push(this.transferLog(args.buyToken, SIM_CORRIDOR_ADDRESS, from, args.buyAmountRaw));
     return { hash: tx.hash };
   }
 
