@@ -10,14 +10,21 @@
  *   - the faucets are reachable (we do not solve captchas or request funds here)
  *
  * Output is written to docs/chain-check.json and quoted in the README's "Verified" table.
+ *
+ * `--live` (npm run preflight) adds the run-readiness checks in ./preflight.ts — local server,
+ * public origin, wallet balances, registry and ERC-8004 state, Textile at 1 USD₮ — skips the faucet
+ * lines, and writes its record to data/preflight/ instead of docs/.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
-import { createPublicClient, http, erc20Abi, encodeFunctionData, getAddress } from "viem";
+import { createPublicClient, http, erc20Abi, encodeFunctionData, getAddress, type PublicClient } from "viem";
 import { loadConfig } from "../config.js";
 import { getNetwork } from "../networks.js";
 import { TextileClient } from "../fx/textile.js";
 import { attributionSuffix, decodeAttribution } from "../tag.js";
 import { viemChain } from "../chain.js";
+import { preflightChecks } from "./preflight.js";
+
+const live = process.argv.includes("--live");
 
 interface Check {
   name: string;
@@ -167,8 +174,10 @@ try {
   record({ name: "attribution suffix", ok: false, detail: (err as Error).message });
 }
 
+if (live) await preflightChecks(cfg, publicClient as PublicClient, textile, record);
+
 // Faucets: reachable? We do not request funds or solve captchas here.
-for (const [name, url] of [
+for (const [name, url] of live ? [] : [
   ["faucetdrops celo", "https://app.faucetdrops.io/faucet/celo-agentic-hackathons-celo-3585"],
   ["faucetdrops usdt", "https://app.faucetdrops.io/faucet/celo-agentic-hackathons-usdt-c654"],
   ["celo sepolia faucet", "https://faucet.celo.org/celo-sepolia"],
@@ -196,13 +205,23 @@ const summary = {
   ],
 };
 
-mkdirSync("docs", { recursive: true });
-const body = JSON.stringify(summary, null, 2);
-writeFileSync(`docs/chain-check-${net.key}.json`, body);
-if (net.key === "celo-mainnet") writeFileSync("docs/chain-check.json", body);
+const body = JSON.stringify(summary, (_k, v) => (typeof v === "bigint" ? v.toString() : v), 2);
+let written: string;
+if (live) {
+  // Balances and the local server are this machine's state, not repository evidence.
+  mkdirSync("data/preflight", { recursive: true });
+  written = `data/preflight/${net.key}-${summary.checkedAt.replace(/[:.]/g, "-")}.json`;
+  writeFileSync(written, body);
+} else {
+  mkdirSync("docs", { recursive: true });
+  written = `docs/chain-check-${net.key}.json`;
+  writeFileSync(written, body);
+  if (net.key === "celo-mainnet") writeFileSync("docs/chain-check.json", body);
+}
 const failed = checks.filter((c) => !c.ok);
 const required = failed.filter((c) => !c.informational);
-console.log(`\n${checks.length - failed.length}/${checks.length} checks passed — wrote docs/chain-check-${net.key}.json`);
+console.log(`\n${checks.length - failed.length}/${checks.length} checks passed — wrote ${written}`);
+if (live) console.log(required.length ? "NOT READY for the live run." : "READY: every required check passed.");
 if (required.length) console.log(`required check(s) failed: ${required.map((c) => c.name).join(", ")}`);
 // A failed required check fails the command, so a script or CI step cannot read it as a pass.
 process.exitCode = required.length ? 1 : 0;

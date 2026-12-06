@@ -160,6 +160,8 @@ after a restart. Use fictional recipient details in the public demo.
 
 ```bash
 NETWORK=celo-mainnet npm run check        # RPC, token, ERC-8004 registries, corridor, faucets; exits 1 if a required check fails (faucets are informational)
+npm run preflight                         # run readiness: local server, public origin, wallet balances, registry/agent id, Textile at 1 USD₮
+npm run fund:celo                         # dry run of the Base USDC → Celo funding (Relay); --yes signs it
 NETWORK=celo-sepolia npm run check
 NETWORK=celo-mainnet npm run fx:preview -- --usd=0.05   # live Textile FX preview
 npm run tag:proof                         # byte-level ERC-8021 proof
@@ -270,6 +272,7 @@ submission — is in [docs/mainnet-run.md](docs/mainnet-run.md). In order:
    - CELO for gas — https://app.faucetdrops.io/faucet/celo-agentic-hackathons-celo-3585 (code `PM2M4C`,
      0.25 CELO) or https://faucet.celo.org/celo-sepolia
    - USD₮ — https://app.faucetdrops.io/faucet/celo-agentic-hackathons-usdt-c654 (code `QXO4ND`, 0.10 USD₮)
+   - Or from Base USDC in one step: send USDC on Base to the agent's address, then `npm run fund:celo -- --yes` bridges 1 CELO to the agent and 1.1 USD₮ plus gas to `BUYER_ADDRESS` through Relay (dry run first; see docs/mainnet-run.md). `npm run preflight` then says whether the run can start.
 2. **External recipient.** One real person, outside the team, who agrees to be named, with their own
    Celo wallet that this project has never funded. Set `RECIPIENT_ADDRESS`, `FREELANCER_NAME`,
    `FREELANCER_COUNTRY`.

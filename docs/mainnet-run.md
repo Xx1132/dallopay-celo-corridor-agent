@@ -13,10 +13,9 @@ funds it needs, and the values to keep.
 
 | Item | Amount | Why |
 | --- | --- | --- |
-| USD₮ for the corridor | **≥ 1 USD₮** (plus the 25 bps fee) | Textile FX enforces `minSellAmount 1 000 000` = 1 USD₮ on a firm quote; 0.05 USD₮ only previews |
-| USD₮ for the buyer wallet | the quote's gross amount (≥ 1 USD₮) | the buyer pays the invoice from a second wallet |
-| CELO for the agent | ~0.8 CELO (keep 1) | approve (if the allowance is short), swap, payout, anchor, the registry deploy, the registration and its `set-uri` below. Measured on 2026-12-05: about 2.73 M gas for all but `set-uri` (≈0.25 M more) at ~200 gwei; on Celo Sepolia the deploy used 1,063,108 gas and the registration 892,380 |
-| CELO for the buyer | ~0.02 CELO | one tagged ERC-20 transfer |
+| USD₮ for the buyer wallet | **≥ 1 USD₮** (the invoice amount; fund 1.1) | Textile FX enforces `minSellAmount 1 000 000` = 1 USD₮ on a firm quote, so the invoice is 1 USD₮; the buyer pays it from a second wallet. The agent itself needs no USD₮: it converts the buyer's payment |
+| CELO for the agent | ≈ 0.61 CELO at 202.5 gwei (fund 1) | the registry deploy, the registration and its `set-uri`, then approve (if the allowance is short), swap, payout and anchor. Gas: deploy 1,063,108 and register 892,380 (Celo Sepolia, 2026-12-05), set-uri 267,568 (Sepolia), corridor ≈ 775,844 (estimate). `npm run preflight` prints the figure at the current gas price |
+| CELO for the buyer | ≈ 0.013 CELO | one tagged ERC-20 transfer (62,802 gas) |
 | External recipient | a real person or business outside the team, with their own Celo wallet that this project has never funded, who agrees to be named | required by the track |
 
 Faucets announced for the hackathon (as of 2026-12-01, first-come):
@@ -28,6 +27,55 @@ Faucets announced for the hackathon (as of 2026-12-01, first-come):
 At 0.10 USD₮ per claim the corridor size above the Textile floor takes about eleven claims on one
 address, or a small purchase. Decide which before starting: this is the only part of the run that
 may take a day or two to arrange, and it is the reason to start before the deadline weekend.
+
+### Fund both wallets from Base USDC (`npm run fund:celo`)
+
+`scripts/fund-celo-agent.mjs` turns Base USDC into what the run needs on Celo, through
+[Relay](https://relay.link): **1 CELO to the agent**, and **1.1 USD₮ plus a $0.05 CELO gas top-up
+(≈ 1.1 CELO) to `BUYER_ADDRESS`**. Each leg is an exact-output quote paid with an EIP-3009
+`ReceiveWithAuthorization` that the agent signs and Relay's solver submits, so the agent needs no ETH
+on Base. On 2026-12-06 the two legs cost 0.077 + 1.229 = 1.306 USDC, about $0.11 above what they
+deliver, with a 1.5 s fill estimate.
+
+```bash
+npm run fund:celo            # dry run (default): balances, live quotes, the plan; prints how much USDC to send
+# send that much USDC on the Base network to AGENT_ADDRESS (the same 0x… as on Celo), e.g. from the
+# DalloPay wallet: Send → USDC · Base
+npm run fund:celo -- --yes   # signs each leg, waits for the fill, reads the Celo balances back
+```
+
+Before signing, each leg is quoted again and checked: recipient, tokens and chains, the exact output,
+and that the only signature is a Base USDC authorization from the agent for the quoted input
+(`src/funding.ts`). Options: `--agent-celo 1`, `--buyer-usdt 1.1`, `--buyer-gas-usd 0.05`,
+`--usdt-to agent|buyer|0x…`, `--skip-agent`, `--skip-buyer`, `--max-usdc 5`. A log goes to
+`data/funding/`. Why Relay: LI.FI (through Squid) returned slightly more USD₮ for the same input, but
+charged a gas-receiver fee in Base ETH, which the agent does not hold, and refused native CELO as
+the target.
+
+### Is everything ready? (`npm run preflight`)
+
+Three terminals on the operator's PC:
+
+```bash
+npm run tunnel        # 1. the named-tunnel connector behind https://dallopay-celo-agent.nanna5934.workers.dev
+npm start             # 2. the agent (before step 3 below: start it with CHAIN_MODE=sim, which serves the documents only)
+npm run preflight     # 3. one command: everything below, exit 1 until each required line passes
+```
+
+`npm run preflight` is `npm run check -- --live`. On top of the chain check it requires:
+- the agent server answers on `HOST:PORT` for this chain and wallet;
+- `PUBLIC_URL` (Worker → tunnel) reaches that same server;
+- the agent holds enough CELO for its remaining steps (it leaves out the deploy and registration
+  once `REGISTRY_ADDRESS` and `AGENT_ID` are configured);
+- the buyer holds ≥ 1 USD₮ and its gas;
+- a configured registry carries the tag, and a configured agent id is owned by the agent with its
+  services on `PUBLIC_URL` and its own id in the document;
+- Textile FX previews the corridor at 1 USD₮.
+
+It also prints the recipient's IDRX balance and block, which is the "before" value for the payout
+evidence. Nothing is signed and no firm quote is requested; the record goes to `data/preflight/`.
+On 2026-12-06, before funding, with the tunnel and a `CHAIN_MODE=sim` server up, it passed the local
+server and public origin lines. It failed only on `agent gas` (0 CELO) and `buyer wallet` (0 USD₮).
 
 ## 1. A public HTTPS endpoint first (ERC-8004 refuses localhost)
 
@@ -86,9 +134,8 @@ NETWORK=celo-mainnet npm run check          # RPC, USD₮, registries, corridor,
 
 `npm run check` prints the agent wallet's USD₮ and CELO balance and rewrites
 `docs/chain-check-celo-mainnet.json` with the result. It exits with status 1 when a required check
-fails (the faucet lines are informational). Do not continue until the agent shows ≥ 1 USD₮
-and CELO. The buyer's balance is not covered by the check (it only knows `AGENT_ADDRESS`), so look at
-that wallet directly.
+fails (the faucet lines are informational). Do not continue until `npm run preflight` (step 0)
+passes everything but the registry and agent-id lines, which steps 3 and 4 fill in.
 
 ## 3. Deploy the receipt registry (one gas payment)
 
@@ -123,10 +170,13 @@ once it is minted.
 
 ## 5. The corridor itself — invoice → tagged swap → payout → receipt → anchor
 
-Start the server on the signing machine (or as the Render service) with the `.env` above:
+With `REGISTRY_ADDRESS` and `AGENT_ID` in `.env`, stop the document-only server and start the live one
+on the signing machine with the `.env` above (`CHAIN_MODE=rpc`, `ALLOW_LIVE_MAINNET=1`), then check
+once more:
 
 ```bash
 npm start
+npm run preflight     # every required line must pass, including the registry and the ERC-8004 agent
 ```
 
 1. Open `PUBLIC_URL` (or `http://localhost:8787` behind the tunnel).
