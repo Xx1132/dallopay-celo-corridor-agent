@@ -1,0 +1,76 @@
+{
+  "receipt_hash": "0xc14f494aebabd865a60bb9bd75b5dde1bb2759194c98f36e05ea8a21d365fac7",
+  "receipt": {
+    "version": "dallopay.corridor-receipt/1",
+    "quote_id": "q_75650b9e0c17",
+    "quote_hash": "0x78c51ed16b7072fee162e54d5156e1f0bef436c4735aad093360b3762e6ceaf7",
+    "network": {
+      "name": "Celo Mainnet",
+      "chain_id": 42220,
+      "mode": "onchain"
+    },
+    "agent": {
+      "name": "DalloPay Corridor Agent",
+      "wallet": "0x4D6CDa87aA40456122381FD85Ba69c62f7BDAF58"
+    },
+    "freelancer": {
+      "name": "DalloPay team self-test wallet",
+      "country": "n/a (team self-test, not an external recipient)",
+      "wallet": "0x3a3c03bbff8da9ded5c54f5c8dc7c15dfd0cedf1"
+    },
+    "payment": {
+      "token": {
+        "symbol": "USD₮",
+        "address": "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",
+        "decimals": 6
+      },
+      "amount_raw": "1000000",
+      "amount_display": "1",
+      "payer": "0xf5db5d6bcb6c46f55a67a5067fed27e3af6f7b3b",
+      "pay_to": "0x4D6CDa87aA40456122381FD85Ba69c62f7BDAF58",
+      "tx_hash": "0x461b1e639e9b127be9d0be6c5a792c4e5a54491907b27ef9ba79cd8d7502a57f",
+      "block_number": "84653463",
+      "tag_verified": true,
+      "attribution_codes": [
+        "celo_544ef6831a4a"
+      ]
+    },
+    "fx": {
+      "source": "textile-rfq:rfq_nwSso1V708msDVFu (textile-preview)",
+      "sell_token": "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",
+      "buy_token": "0x18Bc5bcC660cf2B9cE3cd51a404aFe1a0cBD3C22",
+      "rate_ray": "54098009392201518400501",
+      "gross_amount_raw": "1848129",
+      "fee_bps": 25,
+      "fee_amount_raw": "4620",
+      "net_amount_raw": "1843509",
+      "received_amount_raw": "1848129",
+      "executed": true,
+      "simulated": false,
+      "tx_hash": "0x1cfcd8a66fdf36875d294979a62bd2b3133a5645947e05bb6c1b61ede40847ee",
+      "tag_verified": true
+    },
+    "payout": {
+      "token": {
+        "symbol": "IDRX",
+        "address": "0x18Bc5bcC660cf2B9cE3cd51a404aFe1a0cBD3C22",
+        "decimals": 2
+      },
+      "amount_raw": "1843509",
+      "amount_display": "18435.09",
+      "from": "0x4D6CDa87aA40456122381FD85Ba69c62f7BDAF58",
+      "to": "0x3a3c03bbff8da9ded5c54f5c8dc7c15dfd0cedf1",
+      "tx_hash": "0x75118f7596be3135b3076a422b43a73679c0b5fd0c68b03c8d8ffa698d418606",
+      "tag_verified": true
+    },
+    "attribution": {
+      "tag": "celo_544ef6831a4a",
+      "verified_in": {
+        "payment": true,
+        "swap": true,
+        "payout": true
+      }
+    },
+    "created_at": "2026-12-06T11:01:30.884Z"
+  }
+}
