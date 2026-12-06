@@ -18,6 +18,7 @@
  *                               USD₮: the buyer's payment is what it converts.
  *   --skip-agent / --skip-buyer leave out a leg
  *   --max-usdc 5                refuse any plan that needs more Base USDC than this in total
+ *   --wait-min 15               with --yes, wait this long for the USDC to reach the agent on Base
  *
  * Safety: nothing is signed without --yes. Before signing, each quote is fetched again and checked
  * (src/funding.ts checkQuote): recipient, tokens, chains, the exact output, and that the only
@@ -147,7 +148,19 @@ if (!yes) {
   console.log("\nDry run: nothing was signed or sent. Re-run with --yes once the agent holds the USDC on Base.");
   process.exit(0);
 }
-if (baseUsdc < total) fail(`The agent holds ${formatUnits(baseUsdc, 6)} USDC on Base, the plan needs ${formatUnits(total, 6)}. Nothing was signed.`);
+if (baseUsdc < total) {
+  // Run --yes right after sending: wait for the USDC to land on Base instead of stopping.
+  const waitMs = Number(option("wait-min", "15")) * 60_000;
+  const until = Date.now() + waitMs;
+  console.log(`\nWaiting up to ${waitMs / 60_000} min for ${formatUnits(total, 6)} USDC to reach ${agent} on Base. Nothing is signed meanwhile.`);
+  let held = baseUsdc;
+  while (held < total && Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 6_000));
+    held = await base.readContract({ address: BASE_USDC, abi: erc20Abi, functionName: "balanceOf", args: [agent] }).catch(() => held);
+    process.stdout.write(`  agent holds ${formatUnits(held, 6)} USDC on Base\n`);
+  }
+  if (held < total) fail(`The agent holds ${formatUnits(held, 6)} USDC on Base, the plan needs ${formatUnits(total, 6)}. Nothing was signed.`);
+}
 
 // Live: re-quote each leg, check it, sign, submit, wait for the fill.
 const log = { startedAt: new Date().toISOString(), agent, legs: [] };
