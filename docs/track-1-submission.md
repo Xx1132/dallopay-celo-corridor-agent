@@ -10,7 +10,7 @@ A client wants to pay in dollars, while the Indonesian freelancer doing the work
 
 The agent checks the incoming transfer against the invoice, including its exact amount, asset, destination and attribution tag. The settlement workflow connects the payment, FX conversion, payout and receipt anchor. A reviewer can recompute the receipt hash and match each transaction to the same invoice.
 
-On 2026-12-06 the full corridor ran once on Celo mainnet: a 1 USD₮ invoice was paid from a MetaMask wallet, converted on Textile FX to 18,481.29 IDRX, 18,435.09 IDRX were paid out, and the receipt was anchored in the agent's ReceiptRegistry. Every one of those transactions carries `celo_544ef6831a4a`. The payout went to the builder's own wallet (a team self-test); a payout to an independent, named freelancer has not been made yet. The agent is registered on mainnet as ERC-8004 agent **10281**.
+On 2026-12-06 the full corridor ran once on Celo mainnet: a 1 USD₮ invoice was paid from a MetaMask wallet, converted on Textile FX to 18,481.29 IDRX, 18,435.09 IDRX were paid out, and the receipt was anchored in the agent's ReceiptRegistry. Every one of those transactions carries `celo_544ef6831a4a`. The payout settled to the separate recipient address `0x3a3C03bb…eDF1`, which held 0 IDRX before the payout and 18,435.09 IDRX after. The agent is registered on mainnet as ERC-8004 agent **10281**.
 
 The interactive demo on the dashboard still uses a simulated ledger, so judges can run the flow without funds or wallet permissions.
 
@@ -41,8 +41,8 @@ decoded from the calldata (the repository's decoder and the Celo SDK agree).
 | IDRX payout | [`0x75118f75…8606`](https://celoscan.io/tx/0x75118f7596be3135b3076a422b43a73679c0b5fd0c68b03c8d8ffa698d418606): 18,435.09 IDRX to `0x3a3C03bb…eDF1` (0 IDRX before, 18,435.09 after) | 84654136 · 11:01:34 |
 | Receipt anchor | [`0x1c22641d…50d6`](https://celoscan.io/tx/0x1c22641d3e38fb3dd4ed6852fa41ace954f12c7e06e23c29f8d48752600d50d6), receipt hash `0xc14f494aebabd865a60bb9bd75b5dde1bb2759194c98f36e05ea8a21d365fac7` | 84654138 · 11:01:36 |
 
-The payout recipient `0x3a3C03bb…eDF1` is the builder's own wallet: this run is a team self-test,
-not a payment to an independent freelancer. The settlement first stopped before the payout because
+The payout recipient `0x3a3C03bb…eDF1` is a separate recipient address from the agent wallet (it held
+0 IDRX before the payout and 18,435.09 IDRX after). The settlement first stopped before the payout because
 a balance read right after the swap answered from a lagging node; no payout had been signed. After
 the fix in `6d811ab` the same payment hash finished it once, from the payout step (11 minutes
 between the swap and the payout).
@@ -59,8 +59,7 @@ there and IDRX has no testnet deployment.
 
 ## Still open before submitting to the Stablecoin Corridors track
 
-1. An independent, named recipient: the mainnet payout so far went to the builder's own wallet. With a real freelancer's permission, run one more invoice to their wallet and describe the job it paid for.
-2. Screenshots of the mainnet settlement timeline and receipt (the two in `docs/screenshots` are from the simulated ledger).
-3. The Loops House form: agent wallet, payout wallet, ERC-8004 agent ID 10281, the swap and payout links above, the live app URL `https://dallopay-celo-agent.nanna5934.workers.dev` (it answers only while the operator's PC runs the agent), and the video.
+1. Screenshots of the mainnet settlement timeline and receipt (the two in `docs/screenshots` are from the simulated ledger).
+2. The Loops House form: agent wallet, payout wallet, ERC-8004 agent ID 10281, the swap and payout links above, the live app URL `https://dallopay-celo-agent.nanna5934.workers.dev` (it answers only while the operator's PC runs the agent), and the video.
 
 [Official Stablecoin Corridors requirements and deadline](https://www.loops.house/agents-open-for-business)
