@@ -262,9 +262,9 @@ curl -s -X POST localhost:8787/api/receipts/verify \
 
 ## Run a real conversion
 
-The pieces exist; what is missing is money and a person on the other side. The exact order of
-operations — funds it needs, the two gated deploys, the invoice run, and the values to keep for the
-submission — is in [docs/mainnet-run.md](docs/mainnet-run.md). In order:
+The exact order of operations used for the mainnet run above — the funds it needed, the two gated
+deploys, the invoice run, and the values kept for the submission — is in
+[docs/mainnet-run.md](docs/mainnet-run.md). In order:
 
 1. **Wallet.** Put a Celo address in `AGENT_ADDRESS` and fund it. `CHAIN_MODE=rpc` refuses to start
    without `AGENT_ADDRESS`, `RECIPIENT_ADDRESS`, `FREELANCER_NAME` and `FREELANCER_COUNTRY`, and refuses an `AGENT_ADDRESS` that does not
@@ -284,7 +284,7 @@ submission — is in [docs/mainnet-run.md](docs/mainnet-run.md). In order:
 4. **Register the agent first.** Configure the public HTTPS agent endpoint in `PUBLIC_URL`, the local signer, `NETWORK=celo-mainnet` and the event attribution tag. With `CHAIN_MODE=sim`, run `npm run erc8004:register` for the read-only preflight, then `npm run erc8004:register -- --yes` to mint. Both read `PUBLIC_URL` back first, so the server must already be answering there (start it with `ALLOW_LIVE_MAINNET=0`, which serves the documents but takes no live quotes). Retain the transaction, configure the confirmed `AGENT_ID`, and run `npm run erc8004:set-uri -- --yes` once so the stored document names that id. Complete the organizer's wallet and attribution setup before tracked use.
 5. **Deploy the registry.** Run `npm run contract:compile`, then `npm run deploy:registry` to inspect the signer and gas balance. Run `npm run deploy:registry -- --yes` once and save the confirmed `REGISTRY_ADDRESS`. Keep private keys in the operator's local environment.
 6. **Pay the invoice.** Start a single server using a persistent live data directory, `CHAIN_MODE=rpc`, `FX_SOURCE=textile-preview` and `ALLOW_LIVE_MAINNET=1`. Use a separate buyer wallet funded with at least 1 USD₮ and gas. Create a quote and open its payment link in a Celo-compatible browser wallet. Check the exact USD₮, mainnet, agent deposit and external payout wallet before approving. The buyer's key stays in the wallet. The server requests a firm FX quote after verifying the deposit. The conversion must return at least the quoted payout; DalloPay's fee absorbs a firm quote that comes in under the preview, and the receipt records the amount actually received. A price that falls below the payout still prevents settlement; an accepted deposit requires reconciliation in that case.
-7. **Keep the evidence.** Reopening the payment link in the same browser recovers the submitted hash. Another browser can paste the original hash under “Already sent the payment?” Check the settlement's swap, payout and anchor hashes and the independent recipient's payout on the explorer before using them in the Loops House entry. A wallet UI or a simulated receipt alone does not demonstrate a mainnet payout.
+7. **Keep the evidence.** Reopening the payment link in the same browser recovers the submitted hash. Another browser can paste the original hash under “Already sent the payment?” Check the settlement's swap, payout and anchor hashes and the recipient's payout `0x3a3C03bb…eDF1` on the explorer before using them in the Loops House entry. A wallet UI or a simulated receipt alone does not demonstrate a mainnet payout.
 
 ---
 
